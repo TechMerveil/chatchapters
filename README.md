@@ -14,6 +14,19 @@ Interface web pour dialoguer avec plusieurs LLM via leurs API, avec réponses en
 - Claude : pensée adaptative (résumé de la réflexion affiché), réglage de l'**effort**, cache de prompt automatique, repli automatique en cas de refus
 - On peut changer de modèle en cours de conversation : l'historique (texte) est envoyé au nouveau modèle
 - Les clés API restent côté serveur (fichier `.env`), jamais dans le navigateur
+- **Table des matières automatique** (bouton ≣) : chaque question devient une entrée cliquable du sommaire, qui se met à jour à chaque message et surligne la question en cours de lecture
+- **Sommaire IA** (bouton « Sommaire IA » en bas du chat) : le modèle sélectionné lit toute la conversation et rédige un sommaire, au choix **guidé par les questions** (un titre par question + points clés de la réponse) ou **par thèmes** comme la table des matières d'un livre (chapitres et sections). Il s'affiche dans l'onglet « Par l'IA » du panneau ; un clic fait défiler jusqu'au passage concerné
+- **Titres auto** : les titres que le modèle écrit dans ses réponses (`##`, `###`…) apparaissent dans le sommaire sous la question (bouton « # Titres auto » pour les masquer)
+- **Recherche dans la conversation** (loupe en haut ou Ctrl+F) : insensible aux majuscules et aux accents, résultats surlignés, navigation avec Entrée / Maj+Entrée ; le sommaire indique le nombre de résultats par question et estompe les autres
+- **Blocs de code** : coloration syntaxique (Python, JavaScript, SQL, HTML, JSON…) et bouton **Copier** sur chaque bloc
+- **Repères dans le sommaire** : sélectionne un passage d'une réponse, puis « + Titre » ou « + Sous-titre » ; il est surligné dans la réponse et ajouté sous la question correspondante (double-clic pour renommer, ✕ pour retirer)
+- **Modifier** une question déjà envoyée : la suite de la conversation est régénérée
+- Conversations : **recherche** (titres et contenu), **épingler** ☆, **renommer** ✎ (ou double-clic)
+- **Export Markdown** de la conversation (bouton ⤓), avec sommaire
+- **Bibliothèque de prompts** (bouton 📚) : enregistrer, modifier, insérer des prompts réutilisables
+- **Pièces jointes** (bouton 📎, glisser-déposer ou coller) : images (modèles avec vision) et fichiers texte/code
+- **Dictée vocale** (bouton 🎤, Chrome et Edge)
+- **Temps de réponse** (avant le 1er mot et total) et **coût estimé** par réponse et par conversation. Prix connus pour Claude et OpenRouter, Ollama gratuit ; pour les autres, clic sur « définir le prix »
 
 ## Installation
 
@@ -27,6 +40,10 @@ copy .env.example .env
 Ouvre `.env` et colle les clés des fournisseurs que tu veux utiliser. Pour Ollama, aucune clé : il suffit que Ollama tourne sur ta machine.
 
 ## Lancement
+
+Le plus simple : double-clique sur `start.bat`. Il installe les dépendances et crée `.env` si besoin, lance le serveur et ouvre le navigateur.
+
+Ou en ligne de commande :
 
 ```powershell
 npm start

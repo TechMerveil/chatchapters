@@ -104,6 +104,73 @@ const EFFORT_RE = /^claude-(fable|mythos|opus|sonnet|haiku)-5|^claude-opus-4-[5-
 // Repli côté serveur en cas de refus (stop_reason "refusal").
 const FALLBACK_MODELS = new Set(["claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"]);
 
+// Prix publics Claude en dollars par million de tokens (entrée, sortie, lecture du cache).
+// Sert uniquement à afficher un coût estimé dans l'interface.
+const CLAUDE_PRICING = {
+  "claude-fable-5-2": { input: 8, output: 40, cacheRead: 0.2 },
+  "claude-fable-5-1": { input: 10, output: 50 },
+  "claude-fable-5": { input: 10, output: 50 },
+  "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2 },
+  "claude-opus-5": { input: 5, output: 25 },
+  "claude-opus-4-8": { input: 5, output: 25 },
+  "claude-opus-4-7": { input: 5, output: 25 },
+  "claude-opus-4-6": { input: 5, output: 25 },
+  "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1 },
+  "claude-sonnet-5": { input: 2, output: 10 },
+  "claude-sonnet-4-6": { input: 3, output: 15 },
+  "claude-haiku-5-5": { input: 0.1, output: 0.5 },
+  "claude-haiku-4-5": { input: 1, output: 5 },
+};
+
+// ---------------------------------------------------------------------------
+// Pièces jointes
+// ---------------------------------------------------------------------------
+// Le navigateur envoie, pour chaque message utilisateur, une liste de pièces jointes :
+//   { kind: "image", name, mediaType, data }   (data = base64 sans préfixe)
+//   { kind: "text",  name, text }
+const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
+
+function cleanAttachments(list) {
+  if (!Array.isArray(list)) return [];
+  return list.filter(
+    (a) =>
+      (a?.kind === "image" && IMAGE_TYPES.has(a.mediaType) && typeof a.data === "string" && a.data) ||
+      (a?.kind === "text" && typeof a.text === "string"),
+  );
+}
+
+// Les fichiers texte sont insérés dans le message, chacun dans un bloc délimité.
+function fileBlock(a) {
+  return `Fichier joint « ${a.name || "sans nom"} » :\n<file name="${String(a.name || "").replace(/"/g, "'")}">\n${a.text}\n</file>`;
+}
+
+function toAnthropicMessage(m) {
+  if (!m.attachments.length) return { role: m.role, content: m.content };
+  const blocks = [];
+  for (const a of m.attachments) {
+    if (a.kind === "image") blocks.push({ type: "image", source: { type: "base64", media_type: a.mediaType, data: a.data } });
+    else blocks.push({ type: "text", text: fileBlock(a) });
+  }
+  if (m.content.trim()) blocks.push({ type: "text", text: m.content });
+  return { role: m.role, content: blocks };
+}
+
+function toOpenAIMessage(m) {
+  if (!m.attachments.length) return { role: m.role, content: m.content };
+  const texts = m.attachments.filter((a) => a.kind === "text").map(fileBlock);
+  const text = [...texts, m.content].filter((t) => t.trim()).join("\n\n");
+  const images = m.attachments.filter((a) => a.kind === "image");
+  // Sans image, un simple texte : compatible avec tous les fournisseurs.
+  if (!images.length) return { role: m.role, content: text };
+  return {
+    role: m.role,
+    content: [
+      ...images.map((a) => ({ type: "image_url", image_url: { url: `data:${a.mediaType};base64,${a.data}` } })),
+      ...(text ? [{ type: "text", text }] : []),
+    ],
+  };
+}
+
 // ---------------------------------------------------------------------------
 // App
 // ---------------------------------------------------------------------------
@@ -125,23 +192,36 @@ app.get("/api/providers", (_req, res) => {
   );
 });
 
-// Liste des modèles disponibles, lue en direct chez le fournisseur (mise en cache 10 min).
+// Liste des modèles disponibles, lue en direct chez le fournisseur (mise en cache 10 min),
+// avec leurs prix quand on les connaît ($ par million de tokens).
+//   { models: [...], pricing: { "<modèle>": { input, output, cacheRead? } }, free: bool }
 const modelCache = new Map();
 app.get("/api/models", async (req, res) => {
   const id = String(req.query.provider || "");
   const p = PROVIDERS[id];
   if (!p) return res.status(400).json({ error: "Fournisseur inconnu" });
   const cached = modelCache.get(id);
-  if (cached && Date.now() - cached.at < 10 * 60 * 1000) return res.json(cached.models);
+  if (cached && Date.now() - cached.at < 10 * 60 * 1000) return res.json(cached.data);
+
+  const pricing = id === "anthropic" ? { ...CLAUDE_PRICING } : {};
+  const free = id === "ollama"; // modèles locaux : aucun coût d'API
   try {
     const ids = [];
-    for await (const m of getClient(id).models.list()) ids.push(m.id);
+    for await (const m of getClient(id).models.list()) {
+      ids.push(m.id);
+      // OpenRouter donne le prix par token dans la liste des modèles.
+      const pr = m.pricing;
+      if (pr && pr.prompt != null && pr.completion != null) {
+        pricing[m.id] = { input: Number(pr.prompt) * 1e6, output: Number(pr.completion) * 1e6 };
+      }
+    }
     ids.sort();
-    modelCache.set(id, { at: Date.now(), models: ids });
-    res.json(ids);
+    const data = { models: ids, pricing, free };
+    modelCache.set(id, { at: Date.now(), data });
+    res.json(data);
   } catch (err) {
     // Pas bloquant : l'interface retombe sur les modèles suggérés.
-    res.json(p.suggestedModels);
+    res.json({ models: p.suggestedModels, pricing, free });
   }
 });
 
@@ -167,9 +247,15 @@ app.post("/api/chat", async (req, res) => {
 
   // Historique en texte seul : compatible avec tous les fournisseurs,
   // et permet de changer de modèle ou de prompt système en cours de conversation.
+  // Les pièces jointes (images, fichiers texte) ne sont acceptées que sur les messages utilisateur.
   const history = messages
-    .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
-    .map((m) => ({ role: m.role, content: m.content }));
+    .filter((m) => m && (m.role === "user" || m.role === "assistant"))
+    .map((m) => ({
+      role: m.role,
+      content: typeof m.content === "string" ? m.content : "",
+      attachments: m.role === "user" ? cleanAttachments(m.attachments) : [],
+    }))
+    .filter((m) => m.content.trim() || m.attachments.length);
 
   try {
     if (p.kind === "anthropic") {
@@ -184,12 +270,129 @@ app.post("/api/chat", async (req, res) => {
   }
 });
 
+// ---------------------------------------------------------------------------
+// Sommaire généré par le modèle
+// ---------------------------------------------------------------------------
+// Le modèle lit toute la conversation (messages numérotés) et renvoie un plan en JSON.
+// Chaque entrée pointe vers le message où le sujet est traité (ref) et, si possible,
+// une courte citation exacte de ce message, pour que l'interface y fasse défiler.
+const OUTLINE_MODES = {
+  questions: `Mode « guidé par les questions » :
+- Une entrée de niveau 1 par question de l'utilisateur, dans l'ordre. Son titre reformule la question en un titre court (3 à 8 mots), sans la recopier ni finir par « ? ». ref = numéro du message de la question.
+- Sous chaque entrée de niveau 1, de 1 à 4 entrées de niveau 2 pour les points clés de la réponse de l'assistant. ref = numéro du message de la réponse.
+- Si une question est sans intérêt (salutation, remerciement), ne crée pas d'entrée pour elle.`,
+  themes: `Mode « par thèmes », comme la table des matières d'un livre :
+- Regroupe le contenu de toute la conversation par thèmes, sans suivre forcément l'ordre des questions.
+- Les entrées de niveau 1 sont des chapitres (de 2 à 8 selon la longueur de la conversation), avec des titres courts et parlants.
+- Sous chaque chapitre, de 1 à 5 entrées de niveau 2 pour les sections.
+- ref = numéro du message (de préférence une réponse de l'assistant) où le sujet est le mieux traité.
+- Ordonne les chapitres de façon logique, du général au particulier.`,
+};
+
+function outlinePrompt(mode) {
+  return `Tu crées le sommaire d'une conversation entre un utilisateur et un assistant IA.
+Les messages sont numérotés [#n].
+
+${OUTLINE_MODES[mode]}
+
+Règles :
+- Écris les titres dans la langue de la conversation.
+- Chaque titre résume le contenu précis : jamais de titres génériques comme « Réponse », « Question », « Introduction » ou « Points clés ».
+- Les titres sont des groupes nominaux, sans point d'interrogation.
+
+Exemple (conversation sur la cuisine) :
+mauvais : {"level":1,"title":"Comment faire une pâte à crêpes ?"}, {"level":2,"title":"Réponse"}
+bon : {"level":1,"title":"Recette de la pâte à crêpes"}, {"level":2,"title":"Proportions farine, œufs et lait"}, {"level":2,"title":"Temps de repos de la pâte"}
+
+- "quote" : une citation EXACTE de 4 à 12 mots copiée telle quelle du message ref, à l'endroit où le sujet commence ; mets "" si tu n'es pas sûr.
+- Réponds uniquement avec un objet JSON, sans texte autour, de la forme :
+{"items":[{"level":1,"title":"…","ref":0,"quote":"…"},{"level":2,"title":"…","ref":1,"quote":"…"}]}`;
+}
+
+function transcriptOf(messages) {
+  const MAX = 6000; // caractères par message, pour les très longues réponses
+  return messages
+    .map((m, i) => {
+      const who = m.role === "user" ? "Utilisateur" : "Assistant";
+      let text = typeof m.content === "string" ? m.content : "";
+      if (text.length > MAX) text = text.slice(0, MAX) + " […]";
+      const files = (m.attachments || []).map((a) => `[pièce jointe : ${a.name || a.kind}]`).join(" ");
+      return `[#${i}] ${who} :\n${[files, text].filter(Boolean).join("\n")}`;
+    })
+    .join("\n\n");
+}
+
+// Extrait le premier objet JSON de la réponse (certains modèles ajoutent du texte ou des ```).
+function parseOutline(text, count) {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("Le modèle n'a pas renvoyé de sommaire lisible. Réessaie ou choisis un autre modèle.");
+  let data;
+  try {
+    data = JSON.parse(text.slice(start, end + 1));
+  } catch {
+    throw new Error("Le sommaire renvoyé par le modèle est mal formé. Réessaie ou choisis un autre modèle.");
+  }
+  const items = (Array.isArray(data) ? data : data.items || [])
+    .map((it) => ({
+      level: Number(it.level) === 2 ? 2 : 1,
+      title: String(it.title || "").trim().slice(0, 140),
+      ref: Number.isInteger(Number(it.ref)) && Number(it.ref) >= 0 && Number(it.ref) < count ? Number(it.ref) : null,
+      quote: typeof it.quote === "string" ? it.quote.trim().slice(0, 200) : "",
+    }))
+    .filter((it) => it.title);
+  if (!items.length) throw new Error("Le modèle a renvoyé un sommaire vide.");
+  return items;
+}
+
+app.post("/api/outline", async (req, res) => {
+  const { provider, model, messages, mode } = req.body || {};
+  const p = PROVIDERS[provider];
+  if (!p) return res.status(400).json({ error: "Fournisseur inconnu" });
+  if (!model) return res.status(400).json({ error: "Aucun modèle choisi" });
+  if (!OUTLINE_MODES[mode]) return res.status(400).json({ error: "Type de sommaire inconnu" });
+  if (!Array.isArray(messages) || !messages.some((m) => m?.role === "user")) {
+    return res.status(400).json({ error: "La conversation est vide." });
+  }
+
+  const controller = new AbortController();
+  res.on("close", () => { if (!res.writableFinished) controller.abort(); });
+
+  const system = outlinePrompt(mode);
+  const user = `Voici la conversation :\n\n${transcriptOf(messages)}\n\nCrée maintenant le sommaire en JSON.`;
+  try {
+    let text = "";
+    let usage = null;
+    if (p.kind === "anthropic") {
+      const params = { model, max_tokens: 16000, system, messages: [{ role: "user", content: user }] };
+      if (ADAPTIVE_RE.test(model)) params.thinking = { type: "adaptive" };
+      if (EFFORT_RE.test(model)) params.output_config = { effort: "low" }; // tâche simple : réponse rapide
+      const final = await getClient("anthropic").messages.stream(params, { signal: controller.signal }).finalMessage();
+      if (final.stop_reason === "refusal") throw new Error("Le modèle a refusé de créer ce sommaire.");
+      text = final.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+      usage = { input: final.usage.input_tokens, output: final.usage.output_tokens, cached: final.usage.cache_read_input_tokens || 0, cacheWrite: final.usage.cache_creation_input_tokens || 0 };
+    } else {
+      const r = await getClient(provider).chat.completions.create(
+        { model, messages: [{ role: "system", content: system }, { role: "user", content: user }] },
+        { signal: controller.signal },
+      );
+      text = r.choices?.[0]?.message?.content || "";
+      if (r.usage) usage = { input: r.usage.prompt_tokens, output: r.usage.completion_tokens, cached: 0 };
+    }
+    res.json({ items: parseOutline(text, messages.length), usage, model });
+  } catch (err) {
+    if (controller.signal.aborted) return;
+    const known = err instanceof Anthropic.APIError || err instanceof OpenAI.APIError || /api ?key|auth/i.test(String(err?.message));
+    res.status(known ? 502 : 500).json({ error: known ? describeError(err, p) : err.message || String(err) });
+  }
+});
+
 async function streamAnthropic({ model, system, history, effort, send, signal }) {
   const client = getClient("anthropic");
   const params = {
     model,
     max_tokens: 64000,
-    messages: history,
+    messages: history.map(toAnthropicMessage),
     cache_control: { type: "ephemeral" }, // mise en cache automatique de l'historique
   };
   if (system && system.trim()) params.system = system;
@@ -229,13 +432,19 @@ async function streamAnthropic({ model, system, history, effort, send, signal })
   send({
     type: "done",
     model: final.model,
-    usage: { input: final.usage.input_tokens, output: final.usage.output_tokens, cached: final.usage.cache_read_input_tokens || 0 },
+    usage: {
+      input: final.usage.input_tokens,
+      output: final.usage.output_tokens,
+      cached: final.usage.cache_read_input_tokens || 0,
+      cacheWrite: final.usage.cache_creation_input_tokens || 0,
+    },
   });
 }
 
 async function streamOpenAICompatible({ provider, model, system, history, send, signal }) {
   const client = getClient(provider);
-  const msgs = system && system.trim() ? [{ role: "system", content: system }, ...history] : history;
+  const converted = history.map(toOpenAIMessage);
+  const msgs = system && system.trim() ? [{ role: "system", content: system }, ...converted] : converted;
   const stream = await client.chat.completions.create(
     { model, messages: msgs, stream: true, stream_options: { include_usage: true } },
     { signal },

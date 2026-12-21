@@ -4,40 +4,92 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>LLM Chatbot</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%236366f1'/><path d='M9 11h14M9 16h10M9 21h6' stroke='white' stroke-width='2.5' stroke-linecap='round'/></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%234f46e5'/><path d='M9 11h14M9 16h10M9 21h6' stroke='white' stroke-width='2.5' stroke-linecap='round'/></svg>">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- Icônes (style trait, 24×24) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+      <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M8 7h7M8 11h5"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+      <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
+    </defs>
+  </svg>
+
   <div class="app">
     <aside class="sidebar" id="sidebar">
-      <button class="btn-new" id="newChat">+ Nouvelle conversation</button>
+      <div class="side-head">
+        <div class="brand"><span class="logo"></span>LLM Chatbot</div>
+        <button class="ghost-icon" id="searchToggle" title="Rechercher dans les conversations" aria-label="Rechercher"><svg><use href="#i-search"/></svg></button>
+        <button class="ghost-icon" id="toggleSidebar" title="Fermer la barre latérale" aria-label="Fermer la barre latérale"><svg><use href="#i-panel"/></svg></button>
+      </div>
+
+      <div class="search-wrap" id="searchWrap" hidden>
+        <input class="search" id="search" type="search" placeholder="Rechercher…" aria-label="Rechercher dans les conversations">
+      </div>
+
+      <nav class="side-nav">
+        <button class="nav-item" id="newChat"><svg><use href="#i-edit"/></svg>Nouveau chat</button>
+        <button class="nav-item" id="promptsBtn"><svg><use href="#i-book"/></svg>Bibliothèque de prompts</button>
+      </nav>
+
       <nav class="conv-list" id="convList" aria-label="Conversations"></nav>
-      <div class="sidebar-foot">Les conversations sont enregistrées dans ce navigateur.</div>
+
+      <div class="side-foot">
+        <span class="dot"></span>
+        <span>Conversations enregistrées dans ce navigateur</span>
+      </div>
     </aside>
 
-    <main class="main">
+    <main class="main" id="main">
       <header class="topbar">
-        <button class="icon-btn" id="toggleSidebar" title="Afficher / masquer les conversations" aria-label="Conversations">☰</button>
-        <label class="field">
-          <span>Fournisseur</span>
-          <select id="provider"></select>
-        </label>
-        <label class="field grow">
-          <span>Modèle</span>
-          <input id="model" list="modelList" placeholder="nom du modèle" autocomplete="off" spellcheck="false">
-          <datalist id="modelList"></datalist>
-        </label>
-        <label class="field" id="effortField">
-          <span>Effort</span>
-          <select id="effort">
-            <option value="low">Bas</option>
-            <option value="medium" selected>Moyen</option>
-            <option value="high">Élevé</option>
-            <option value="xhigh">Très élevé</option>
-            <option value="max">Max</option>
-          </select>
-        </label>
-        <button class="icon-btn" id="toggleSystem" title="Prompt système" aria-label="Prompt système">⚙</button>
+        <button class="ghost-icon" id="openSidebar" title="Ouvrir la barre latérale" aria-label="Ouvrir la barre latérale" hidden><svg><use href="#i-panel"/></svg></button>
+
+        <div class="model-picker">
+          <button class="model-btn" id="modelBtn" aria-haspopup="true" aria-expanded="false">
+            <span id="modelBtnLabel">Choisir un modèle</span>
+            <svg class="chev"><use href="#i-chevron"/></svg>
+          </button>
+          <div class="popover" id="modelPop" hidden>
+            <label class="field">
+              <span>Fournisseur</span>
+              <select id="provider"></select>
+            </label>
+            <label class="field">
+              <span>Modèle</span>
+              <input id="model" list="modelList" placeholder="nom du modèle" autocomplete="off" spellcheck="false">
+              <datalist id="modelList"></datalist>
+            </label>
+            <label class="field" id="effortField">
+              <span>Effort de réflexion</span>
+              <select id="effort">
+                <option value="low">Bas</option>
+                <option value="medium" selected>Moyen</option>
+                <option value="high">Élevé</option>
+                <option value="xhigh">Très élevé</option>
+                <option value="max">Max</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button class="ghost-icon" id="findBtn" title="Rechercher dans cette conversation (Ctrl+F)" aria-label="Rechercher dans cette conversation"><svg><use href="#i-search"/></svg></button>
+          <button class="ghost-icon" id="toggleSystem" title="Prompt système" aria-label="Prompt système"><svg><use href="#i-sliders"/></svg></button>
+          <button class="ghost-icon" id="tocBtn" title="Afficher / masquer le sommaire" aria-label="Sommaire"><svg><use href="#i-list"/></svg></button>
+          <button class="ghost-icon" id="exportBtn" title="Exporter la conversation en Markdown" aria-label="Exporter"><svg><use href="#i-download"/></svg></button>
+        </div>
       </header>
 
       <section class="system-panel" id="systemPanel" hidden>
@@ -45,24 +97,119 @@
         <textarea id="system" rows="3" placeholder="Ex. : Tu es un assistant concis qui répond en français."></textarea>
       </section>
 
+      <div class="find-bar" id="findBar" hidden>
+        <svg><use href="#i-search"/></svg>
+        <input id="findInput" type="text" placeholder="Rechercher dans cette conversation" autocomplete="off" spellcheck="false" aria-label="Rechercher dans cette conversation">
+        <span class="find-count" id="findCount"></span>
+        <button type="button" class="ghost-icon" id="findPrev" title="Résultat précédent (Maj+Entrée)" aria-label="Précédent"><svg style="transform:rotate(180deg)"><use href="#i-chevron"/></svg></button>
+        <button type="button" class="ghost-icon" id="findNext" title="Résultat suivant (Entrée)" aria-label="Suivant"><svg><use href="#i-chevron"/></svg></button>
+        <button type="button" class="ghost-icon" id="findClose" title="Fermer (Échap)" aria-label="Fermer">✕</button>
+      </div>
+
       <div class="banner" id="banner" hidden></div>
 
-      <section class="messages" id="messages" aria-live="polite"></section>
+      <div class="content">
+        <section class="messages" id="messages" aria-live="polite"></section>
+        <aside class="toc" id="toc" aria-label="Sommaire" hidden>
+          <div class="toc-tabs" role="tablist">
+            <button type="button" role="tab" data-tab="manual">Questions</button>
+            <button type="button" role="tab" data-tab="ai"><svg><use href="#i-sparkle"/></svg>Par l'IA</button>
+          </div>
+          <div class="toc-head" id="tocHead">
+            <span>Sommaire</span>
+            <span class="toc-count" id="tocCount"></span>
+            <button type="button" class="toc-opt" id="autoHeadBtn" title="Afficher dans le sommaire les titres que le modèle écrit dans ses réponses"># Titres auto</button>
+          </div>
+          <ol class="toc-list" id="tocList"></ol>
+          <div class="toc-ai" id="tocAi" hidden></div>
+        </aside>
+      </div>
 
       <form class="composer" id="composer">
-        <textarea id="input" rows="1" placeholder="Écris ton message… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)"></textarea>
-        <button type="submit" class="btn-send" id="send">Envoyer</button>
-        <button type="button" class="btn-stop" id="stop" hidden>Arrêter</button>
+        <div class="composer-box">
+          <div class="attachments-bar" id="attachBar" hidden></div>
+          <div class="composer-row">
+            <button type="button" class="round-btn" id="attachBtn" title="Joindre des images ou des fichiers texte" aria-label="Joindre"><svg><use href="#i-plus"/></svg></button>
+            <div class="outline-picker">
+              <button type="button" class="pill-btn" id="outlineBtn" title="Demander au modèle de créer un sommaire de la conversation" aria-haspopup="true" aria-expanded="false">
+                <svg><use href="#i-sparkle"/></svg><span id="outlineBtnLabel">Sommaire IA</span>
+              </button>
+              <div class="popover up" id="outlinePop" hidden>
+                <div class="pop-title">Créer un sommaire avec le modèle</div>
+                <button type="button" class="pop-option" data-mode="questions">
+                  <strong>Guidé par les questions</strong>
+                  <span>Un titre par question, avec les points clés de chaque réponse</span>
+                </button>
+                <button type="button" class="pop-option" data-mode="themes">
+                  <strong>Par thèmes, comme un livre</strong>
+                  <span>Chapitres et sections regroupés par sujet</span>
+                </button>
+                <div class="pop-foot">Le modèle sélectionné lit toute la conversation : <span id="outlineModel"></span></div>
+              </div>
+            </div>
+            <textarea id="input" rows="1" placeholder="Pose ta question…" title="Entrée pour envoyer, Maj+Entrée pour aller à la ligne"></textarea>
+            <button type="button" class="round-btn" id="micBtn" title="Dicter (cliquer pour démarrer / arrêter)" aria-label="Dicter"><svg><use href="#i-mic"/></svg></button>
+            <button type="submit" class="send-btn" id="send" title="Envoyer" aria-label="Envoyer"><svg><use href="#i-arrow-up"/></svg></button>
+            <button type="button" class="send-btn stop" id="stop" title="Arrêter la génération" aria-label="Arrêter" hidden><svg><use href="#i-stop"/></svg></button>
+          </div>
+        </div>
+        <div class="conv-stats" id="convStats"></div>
+        <input type="file" id="fileInput" multiple hidden>
       </form>
+
+      <div class="suggestions" id="suggestions"></div>
+
+      <div class="sel-toolbar" id="selToolbar" role="toolbar" aria-label="Ajouter au sommaire" hidden>
+        <span class="sel-label"><svg><use href="#i-list"/></svg>Sommaire</span>
+        <button type="button" data-level="1">+ Titre</button>
+        <button type="button" data-level="2">+ Sous-titre</button>
+      </div>
+
+      <div class="drop-overlay" id="dropOverlay" hidden>Dépose tes images ou fichiers texte ici</div>
     </main>
   </div>
 
   <template id="emptyTpl">
     <div class="empty">
-      <h1>Bonjour 👋</h1>
-      <p>Choisis un fournisseur et un modèle, puis pose ta question.</p>
+      <h1>Bonjour ! On s'y met ?</h1>
     </div>
   </template>
+
+  <!-- Bibliothèque de prompts -->
+  <dialog class="dlg" id="promptsDlg">
+    <div class="dlg-head">
+      <h2>Bibliothèque de prompts</h2>
+      <button type="button" class="ghost-icon" data-close aria-label="Fermer">✕</button>
+    </div>
+    <div class="prompt-list" id="promptList"></div>
+    <form class="prompt-form" id="promptForm">
+      <h3 id="promptFormTitle">Nouveau prompt</h3>
+      <input id="promptTitle" placeholder="Titre (ex. : Corriger un texte)" required>
+      <textarea id="promptText" rows="4" placeholder="Texte du prompt" required></textarea>
+      <div class="dlg-actions">
+        <button type="button" class="btn-ghost" id="promptFromInput">Reprendre le message en cours</button>
+        <button type="button" class="btn-ghost" id="promptCancelEdit" hidden>Annuler</button>
+        <button type="submit" class="btn-primary">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Prix d'un modèle -->
+  <dialog class="dlg small" id="priceDlg">
+    <form id="priceForm">
+      <div class="dlg-head">
+        <h2>Prix du modèle</h2>
+        <button type="button" class="ghost-icon" data-close aria-label="Fermer">✕</button>
+      </div>
+      <p class="muted">Pour <strong id="priceModel"></strong>, en dollars par million de tokens. Utilisé seulement pour estimer le coût affiché.</p>
+      <label class="field"><span>Entrée ($ / 1M tokens)</span><input id="priceIn" type="number" min="0" step="any" required></label>
+      <label class="field"><span>Sortie ($ / 1M tokens)</span><input id="priceOut" type="number" min="0" step="any" required></label>
+      <div class="dlg-actions">
+        <button type="button" class="btn-ghost" id="priceClear">Effacer</button>
+        <button type="submit" class="btn-primary">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="app.js" type="module"></script>
 </body>
