@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LLM Chatbot</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%236366f1'/><path d='M9 11h14M9 16h10M9 21h6' stroke='white' stroke-width='2.5' stroke-linecap='round'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <button class="btn-new" id="newChat">+ Nouvelle conversation</button>
+      <nav class="conv-list" id="convList" aria-label="Conversations"></nav>
+      <div class="sidebar-foot">Les conversations sont enregistrées dans ce navigateur.</div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn" id="toggleSidebar" title="Afficher / masquer les conversations" aria-label="Conversations">☰</button>
+        <label class="field">
+          <span>Fournisseur</span>
+          <select id="provider"></select>
+        </label>
+        <label class="field grow">
+          <span>Modèle</span>
+          <input id="model" list="modelList" placeholder="nom du modèle" autocomplete="off" spellcheck="false">
+          <datalist id="modelList"></datalist>
+        </label>
+        <label class="field" id="effortField">
+          <span>Effort</span>
+          <select id="effort">
+            <option value="low">Bas</option>
+            <option value="medium" selected>Moyen</option>
+            <option value="high">Élevé</option>
+            <option value="xhigh">Très élevé</option>
+            <option value="max">Max</option>
+          </select>
+        </label>
+        <button class="icon-btn" id="toggleSystem" title="Prompt système" aria-label="Prompt système">⚙</button>
+      </header>
+
+      <section class="system-panel" id="systemPanel" hidden>
+        <label for="system">Prompt système (pour cette conversation)</label>
+        <textarea id="system" rows="3" placeholder="Ex. : Tu es un assistant concis qui répond en français."></textarea>
+      </section>
+
+      <div class="banner" id="banner" hidden></div>
+
+      <section class="messages" id="messages" aria-live="polite"></section>
+
+      <form class="composer" id="composer">
+        <textarea id="input" rows="1" placeholder="Écris ton message… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)"></textarea>
+        <button type="submit" class="btn-send" id="send">Envoyer</button>
+        <button type="button" class="btn-stop" id="stop" hidden>Arrêter</button>
+      </form>
+    </main>
+  </div>
+
+  <template id="emptyTpl">
+    <div class="empty">
+      <h1>Bonjour 👋</h1>
+      <p>Choisis un fournisseur et un modèle, puis pose ta question.</p>
+    </div>
+  </template>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>
