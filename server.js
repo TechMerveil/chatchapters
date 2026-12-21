@@ -361,29 +361,125 @@ app.post("/api/outline", async (req, res) => {
   const system = outlinePrompt(mode);
   const user = `Voici la conversation :\n\n${transcriptOf(messages)}\n\nCrée maintenant le sommaire en JSON.`;
   try {
-    let text = "";
-    let usage = null;
-    if (p.kind === "anthropic") {
-      const params = { model, max_tokens: 16000, system, messages: [{ role: "user", content: user }] };
-      if (ADAPTIVE_RE.test(model)) params.thinking = { type: "adaptive" };
-      if (EFFORT_RE.test(model)) params.output_config = { effort: "low" }; // tâche simple : réponse rapide
-      const final = await getClient("anthropic").messages.stream(params, { signal: controller.signal }).finalMessage();
-      if (final.stop_reason === "refusal") throw new Error("Le modèle a refusé de créer ce sommaire.");
-      text = final.content.filter((b) => b.type === "text").map((b) => b.text).join("");
-      usage = { input: final.usage.input_tokens, output: final.usage.output_tokens, cached: final.usage.cache_read_input_tokens || 0, cacheWrite: final.usage.cache_creation_input_tokens || 0 };
-    } else {
-      const r = await getClient(provider).chat.completions.create(
-        { model, messages: [{ role: "system", content: system }, { role: "user", content: user }] },
-        { signal: controller.signal },
-      );
-      text = r.choices?.[0]?.message?.content || "";
-      if (r.usage) usage = { input: r.usage.prompt_tokens, output: r.usage.completion_tokens, cached: 0 };
-    }
+    const { text, usage } = await askModel({ p, provider, model, system, user, signal: controller.signal });
     res.json({ items: parseOutline(text, messages.length), usage, model });
   } catch (err) {
-    if (controller.signal.aborted) return;
-    const known = err instanceof Anthropic.APIError || err instanceof OpenAI.APIError || /api ?key|auth/i.test(String(err?.message));
-    res.status(known ? 502 : 500).json({ error: known ? describeError(err, p) : err.message || String(err) });
+    sendJsonError(res, err, p, controller);
+  }
+});
+
+// Appel simple (non diffusé) utilisé par le sommaire IA et les points clés.
+async function askModel({ p, provider, model, system, user, signal }) {
+  if (p.kind === "anthropic") {
+    const params = { model, max_tokens: 16000, system, messages: [{ role: "user", content: user }] };
+    if (ADAPTIVE_RE.test(model)) params.thinking = { type: "adaptive" };
+    if (EFFORT_RE.test(model)) params.output_config = { effort: "low" }; // tâche simple : réponse rapide
+    const final = await getClient("anthropic").messages.stream(params, { signal }).finalMessage();
+    if (final.stop_reason === "refusal") throw new Error("Le modèle a refusé cette demande.");
+    return {
+      text: final.content.filter((b) => b.type === "text").map((b) => b.text).join(""),
+      usage: { input: final.usage.input_tokens, output: final.usage.output_tokens, cached: final.usage.cache_read_input_tokens || 0, cacheWrite: final.usage.cache_creation_input_tokens || 0 },
+    };
+  }
+  const r = await getClient(provider).chat.completions.create(
+    { model, messages: [{ role: "system", content: system }, { role: "user", content: user }] },
+    { signal },
+  );
+  return {
+    text: r.choices?.[0]?.message?.content || "",
+    usage: r.usage ? { input: r.usage.prompt_tokens, output: r.usage.completion_tokens, cached: 0 } : null,
+  };
+}
+
+function sendJsonError(res, err, p, controller) {
+  if (controller.signal.aborted) return;
+  const known = err instanceof Anthropic.APIError || err instanceof OpenAI.APIError || /api ?key|auth/i.test(String(err?.message));
+  res.status(known ? 502 : 500).json({ error: known ? describeError(err, p) : err.message || String(err) });
+}
+
+// Premier objet ou tableau JSON valide trouvé dans le texte (ignore le texte et les ``` autour).
+function extractJson(text) {
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] !== "{" && text[i] !== "[") continue;
+    let depth = 0, inStr = false;
+    for (let j = i; j < text.length; j++) {
+      const ch = text[j];
+      if (inStr) { if (ch === "\\") j++; else if (ch === '"') inStr = false; continue; }
+      if (ch === '"') inStr = true;
+      else if (ch === "{" || ch === "[") depth++;
+      else if (ch === "}" || ch === "]") {
+        if (--depth === 0) {
+          try { return JSON.parse(text.slice(i, j + 1)); } catch { break; }
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function addUsage(a, b) {
+  if (!b) return a;
+  if (!a) return b;
+  return { input: a.input + b.input, output: a.output + b.output, cached: (a.cached || 0) + (b.cached || 0), cacheWrite: (a.cacheWrite || 0) + (b.cacheWrite || 0) };
+}
+
+// ---------------------------------------------------------------------------
+// Points clés d'une réponse : sous-titres ajoutés au sommaire, sous la question
+// ---------------------------------------------------------------------------
+const KEYPOINTS_PROMPT = `Tu lis une question d'un utilisateur et la réponse d'un assistant IA.
+Tu extrais les points clés de la RÉPONSE, pour en faire les sous-titres d'un sommaire.
+
+Règles :
+- De 2 à 5 points clés selon la longueur de la réponse (2 pour une réponse courte), dans l'ordre du texte.
+- "title" : un groupe nominal court (2 à 7 mots) qui résume précisément le point.
+  Écris-le dans la MÊME LANGUE que la réponse : réponse en français → titre en français, jamais en anglais.
+  Jamais de titre générique (« Introduction », « Conclusion », « Points clés », « Réponse »).
+- "quote" : une citation EXACTE de 4 à 12 mots, copiée telle quelle de la réponse, là où ce point commence.
+- Réponds uniquement avec un objet JSON, sans texte autour :
+{"items":[{"title":"…","quote":"…"}]}
+
+Exemple (réponse sur la pâte à crêpes) :
+{"items":[{"title":"Proportions farine, œufs et lait","quote":"Pour 250 g de farine, comptez"},{"title":"Temps de repos de la pâte","quote":"Laissez reposer la pâte au moins une heure"}]}`;
+
+// Les petits modèles écrivent parfois les titres en anglais : la langue est rappelée en fin de demande.
+function langHint(text) {
+  const count = (re) => (text.match(re) || []).length;
+  const fr = count(/\b(le|la|les|des|une|est|pour|que|dans|avec|qui|pas)\b/gi);
+  const en = count(/\b(the|and|is|of|to|in|that|with|for|are|this)\b/gi);
+  return fr > en ? "\nIMPORTANT : la réponse est en français, donc chaque \"title\" est écrit en français." : "";
+}
+
+app.post("/api/keypoints", async (req, res) => {
+  const { provider, model, question, answer } = req.body || {};
+  const p = PROVIDERS[provider];
+  if (!p) return res.status(400).json({ error: "Fournisseur inconnu" });
+  if (!model) return res.status(400).json({ error: "Aucun modèle choisi" });
+  if (typeof answer !== "string" || !answer.trim()) return res.status(400).json({ error: "Réponse vide." });
+
+  const controller = new AbortController();
+  res.on("close", () => { if (!res.writableFinished) controller.abort(); });
+  const MAX = 12000;
+  const user = `Question de l'utilisateur :\n${String(question || "").slice(0, 2000)}\n\nRéponse de l'assistant :\n${answer.length > MAX ? answer.slice(0, MAX) + " […]" : answer}\n\nDonne maintenant les points clés en JSON.${langHint(answer)}`;
+  try {
+    // Les petits modèles renvoient parfois un JSON mal formé : une seconde tentative suffit en général.
+    let items = [], usage = null;
+    for (let attempt = 0; attempt < 2 && !items.length; attempt++) {
+      const r = await askModel({ p, provider, model, system: KEYPOINTS_PROMPT, user, signal: controller.signal });
+      usage = addUsage(usage, r.usage);
+      const data = extractJson(r.text);
+      const list = Array.isArray(data) ? data : data?.items || data?.points || data?.keypoints || data?.key_points || [];
+      items = (Array.isArray(list) ? list : [])
+        .map((it) => ({
+          title: String(it?.title ?? it?.titre ?? "").trim().slice(0, 100),
+          quote: String(it?.quote ?? it?.citation ?? "").trim().slice(0, 200),
+        }))
+        .filter((it) => it.title)
+        .slice(0, 6);
+    }
+    if (!items.length) throw new Error("Le modèle n'a pas renvoyé de points clés lisibles. Réessaie ou choisis un autre modèle.");
+    res.json({ items, usage, model });
+  } catch (err) {
+    sendJsonError(res, err, p, controller);
   }
 });
 

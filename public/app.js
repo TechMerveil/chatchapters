@@ -3,6 +3,10 @@
 
 const $ = (id) => document.getElementById(id);
 const els = {
+  kpAutoBtn: $("kpAutoBtn"),
+  selTitle: $("selTitle"),
+  backdrop: $("backdrop"),
+  tocClose: $("tocClose"),
   sidebar: $("sidebar"), convList: $("convList"), newChat: $("newChat"), toggleSidebar: $("toggleSidebar"), search: $("search"),
   main: $("main"), provider: $("provider"), model: $("model"), modelList: $("modelList"), effort: $("effort"), effortField: $("effortField"),
   toggleSystem: $("toggleSystem"), systemPanel: $("systemPanel"), system: $("system"), exportBtn: $("exportBtn"),
@@ -473,6 +477,7 @@ function renderStats() {
   const conv = current();
   const replies = conv?.messages.filter((m) => m.role === "assistant" && m.usage) || [];
   if (replies.length && conv.aiToc?.usage) replies.push(conv.aiToc); // le sommaire IA compte aussi
+  for (const m of conv?.messages || []) if (m.kpMeta?.usage) replies.push(m.kpMeta); // et les points clés
   if (!replies.length) { els.convStats.textContent = ""; return; }
   let tokens = 0, usd = 0, unknown = 0, allFree = true;
   for (const m of replies) {
@@ -498,6 +503,8 @@ function tocTitle(m) {
 // Entrées du sommaire, dans l'ordre de la conversation :
 //   { type: "q", n, index, key, title }            une question de l'utilisateur
 //   { type: "mark", level, index, id, key, title } un titre (1) ou sous-titre (2) choisi dans une réponse
+//                                                  (ai: true = point clé proposé par le modèle)
+//   { type: "auto", … }                            un titre Markdown écrit par le modèle
 function tocEntries() {
   const conv = current();
   if (!conv) return [];
@@ -509,8 +516,16 @@ function tocEntries() {
       out.push({ type: "q", n, index, key: `q-${index}`, title: tocTitle(m), files: m.attachments?.length || 0 });
     } else {
       // Repères choisis par l'utilisateur + titres écrits par le modèle, dans l'ordre du texte.
-      const items = (m.marks || []).map((mk) => ({ type: "mark", level: mk.level, index, id: mk.id, key: `mark-${mk.id}`, title: mk.text, pos: mk.pos }));
-      if (state.prefs.autoHeadings !== false) items.push(...autoHeadings(index));
+      const items = (m.marks || []).map((mk) => ({ type: "mark", level: mk.level, index, id: mk.id, key: `mark-${mk.id}`, title: mk.text, pos: mk.pos, ai: !!mk.ai }));
+      if (state.prefs.autoHeadings !== false) {
+        const heads = autoHeadings(index);
+        // Un point clé IA qui répète un titre déjà écrit par le modèle n'apporte rien : masqué.
+        const norm = (t) => fold(t).replace(/^[\d.)\s#-]+/, "").replace(/[^\p{L}\p{N} ]/gu, "").trim();
+        const titles = heads.map((h) => norm(h.title)).filter(Boolean);
+        const dup = (e) => e.ai && titles.some((h) => { const t = norm(e.title); return t && (h === t || h.includes(t) || t.includes(h)); });
+        for (let k = items.length - 1; k >= 0; k--) if (dup(items[k])) items.splice(k, 1);
+        items.push(...heads);
+      }
       items.sort((a, b) => a.pos - b.pos);
       out.push(...items);
     }
@@ -556,16 +571,19 @@ function flash(el) {
 function renderToc() {
   const entries = tocEntries();
   const questions = entries.filter((e) => e.type === "q").length;
-  const marks = entries.filter((e) => e.type === "mark").length;
+  const marks = entries.filter((e) => e.type === "mark" && !e.ai).length;
+  const kps = entries.filter((e) => e.ai).length;
   els.autoHeadBtn.classList.toggle("on", state.prefs.autoHeadings !== false);
+  els.kpAutoBtn.classList.toggle("on", !!state.prefs.autoKeypoints);
   const hits = findCountsByQuestion();
   // Visible dès qu'il y a une question, sauf si l'utilisateur l'a masquée.
   // Sur un écran étroit, elle recouvre les messages : masquée par défaut.
-  const hiddenPref = state.prefs.tocHidden ?? window.innerWidth < 900;
+  // Petit écran : panneau ouvert à la demande (état non mémorisé), sinon préférence enregistrée.
+  const hiddenPref = isNarrow() ? !tocOpenNarrow : (state.prefs.tocHidden ?? false);
   els.toc.hidden = hiddenPref || questions === 0;
   els.tocBtn.classList.toggle("on", !els.toc.hidden);
   els.tocCount.textContent = questions
-    ? `${questions} question${questions > 1 ? "s" : ""}${marks ? ` · ${marks} repère${marks > 1 ? "s" : ""}` : ""}`
+    ? `${questions} question${questions > 1 ? "s" : ""}${marks ? ` · ${marks} repère${marks > 1 ? "s" : ""}` : ""}${kps ? ` · ${kps} point${kps > 1 ? "s" : ""} clé${kps > 1 ? "s" : ""}` : ""}`
     : "";
   // Deux onglets : « Questions » (automatique + repères) et « Sommaire IA » (rédigé par le modèle).
   const tab = state.prefs.tocTab === "ai" ? "ai" : "manual";
@@ -588,16 +606,31 @@ function renderToc() {
         if (n) a.insertAdjacentHTML("beforeend", `<span class="hit-badge" title="${n} résultat(s) dans cette partie">${n}</span>`);
         else a.classList.add("dim");
       }
+      // ✦ : demander au modèle les points clés de la réponse à cette question.
+      const answer = answerIndexOf(e.index);
+      if (answer != null) {
+        li.className = "toc-q";
+        const kp = document.createElement("button");
+        kp.type = "button";
+        kp.className = "toc-kp";
+        const job = kpJobKey(current().id, answer);
+        const has = current().messages[answer].marks?.some((x) => x.ai);
+        kp.classList.toggle("busy", kpRunning.has(job) || kpQueue.some((j) => kpJobKey(j.convId, j.index) === job));
+        kp.title = has ? "Recréer les points clés de la réponse (IA)" : "Ajouter les points clés de la réponse (IA)";
+        kp.innerHTML = `<svg><use href="#i-sparkle"/></svg>`;
+        kp.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); enqueueKeypoints(current().id, answer, true); });
+        li.appendChild(kp);
+      }
     } else if (e.type === "auto") {
       li.className = `toc-mark-item auto lvl${e.level}`;
       a.innerHTML = `<span class="bullet">#</span><span class="txt"></span>`;
       a.querySelector(".txt").textContent = e.title;
       a.title = `${e.title}\n(titre écrit par le modèle)`;
     } else {
-      li.className = `toc-mark-item lvl${e.level}`;
-      a.innerHTML = `<span class="bullet"></span><span class="txt"></span>`;
+      li.className = `toc-mark-item lvl${e.level}${e.ai ? " ai" : ""}`;
+      a.innerHTML = `<span class="bullet">${e.ai ? "✦" : ""}</span><span class="txt"></span>`;
       a.querySelector(".txt").textContent = e.title;
-      a.title = `${e.title}\n(double-clic pour renommer)`;
+      a.title = `${e.title}\n(${e.ai ? "point clé proposé par l'IA · " : ""}double-clic pour renommer)`;
       const rm = document.createElement("button");
       rm.type = "button";
       rm.className = "toc-rm";
@@ -610,15 +643,31 @@ function renderToc() {
     if (e.type === "q") a.title = e.title;
     a.addEventListener("click", (ev) => {
       ev.preventDefault();
-      const target = document.getElementById(e.key);
-      if (!target) return;
-      target.scrollIntoView({ behavior: "smooth", block: e.type === "q" ? "start" : "center" });
-      flash(target);
+      goToEntry(e);
     });
-    li.appendChild(a);
+    li.prepend(a);
     els.tocList.appendChild(li);
   }
   updateTocActive();
+}
+
+// Fait défiler jusqu'à l'endroit exact d'une entrée du sommaire. Si le passage n'a pas
+// été retrouvé dans le texte (citation inexacte), on va au début du message.
+function goToEntry(e) {
+  const target = document.getElementById(e.key) || els.messages.querySelector(`.msg[data-index="${e.index}"]`);
+  if (!target) return;
+  if (isNarrow()) closeDrawers(); // petit écran : le sommaire recouvre le texte, on le referme
+  target.scrollIntoView({ behavior: "smooth", block: e.type === "q" ? "start" : "center" });
+  flash(target);
+}
+
+// Index de la réponse de l'assistant qui suit une question (ou null).
+function answerIndexOf(qIndex) {
+  const msgs = current()?.messages || [];
+  for (let i = qIndex + 1; i < msgs.length && msgs[i].role !== "user"; i++) {
+    if (msgs[i].role === "assistant" && msgs[i].content?.trim()) return i;
+  }
+  return null;
 }
 
 // Met en surbrillance l'entrée (question ou repère) en cours de lecture.
@@ -884,7 +933,9 @@ async function generateOutline(mode) {
   els.outlineBtnLabel.textContent = "Création du sommaire…";
   state.prefs.tocTab = "ai";
   state.prefs.tocHidden = false;
+  if (isNarrow()) tocOpenNarrow = true;
   renderToc();
+  updateBackdrop();
   try {
     // Les images ne sont pas renvoyées : leur nom suffit pour le plan.
     const messages = conv.messages
@@ -974,8 +1025,8 @@ function wrapQuote(bubble, mk) {
     range.setStart(node, Math.max(loc.start, start) - start);
     range.setEnd(node, Math.min(loc.end, end) - start);
     const el = document.createElement("mark");
-    el.className = `toc-mark lvl${mk.level}`;
-    el.title = mk.level === 1 ? "Titre du sommaire" : "Sous-titre du sommaire";
+    el.className = `toc-mark lvl${mk.level}${mk.ai ? " ai" : ""}`;
+    el.title = mk.ai ? `Point clé (IA) : ${mk.text}` : mk.level === 1 ? "Titre du sommaire" : "Sous-titre du sommaire";
     if (first) { el.id = `mark-${mk.id}`; el.dataset.key = `mark-${mk.id}`; first = false; }
     range.surroundContents(el);
   }
@@ -995,7 +1046,7 @@ function rerenderMessage(index) {
   renderToc();
 }
 
-function addMark(index, quote, level) {
+function addMark(index, quote, level, customText) {
   const conv = current();
   const m = conv?.messages[index];
   if (!m || m.role !== "assistant") return;
@@ -1003,7 +1054,7 @@ function addMark(index, quote, level) {
   const loc = bubble && locateQuote(bubble, quote);
   if (!loc) { showBanner("Impossible de retrouver ce passage dans la réponse : sélectionne un passage plus court."); return; }
   const clean = quote.replace(/\s+/g, " ").trim();
-  const text = clean.length > 100 ? clean.slice(0, 98).trimEnd() + "…" : clean;
+  const text = customText?.trim() ? customText.trim().slice(0, 120) : clean.length > 100 ? clean.slice(0, 98).trimEnd() + "…" : clean;
   m.marks = [...(m.marks || []), { id: uid(), level, quote: clean, text, pos: loc.pos }].sort((a, b) => a.pos - b.pos);
   save();
   rerenderMessage(index);
@@ -1029,9 +1080,124 @@ function renameMark(index, id) {
   renderToc();
 }
 
+// ---------------------------------------------------------------------------
+// Points clés IA : le modèle propose 2 à 5 sous-titres pour une réponse
+// ---------------------------------------------------------------------------
+// Ils deviennent des repères de niveau 2 (marqués ai) : cliquables, renommables et
+// supprimables comme les repères choisis à la main. Les demandes passent une par une.
+const kpQueue = [];
+const kpRunning = new Set();
+const kpJobKey = (convId, index) => `${convId}:${index}`;
+
+function enqueueKeypoints(convId, index, force = false) {
+  const conv = state.conversations.find((c) => c.id === convId);
+  const m = conv?.messages[index];
+  if (!m || m.role !== "assistant" || !m.content?.trim() || m.error) return;
+  if (!force && m.marks?.some((x) => x.ai)) return;
+  const key = kpJobKey(convId, index);
+  if (kpRunning.has(key) || kpQueue.some((j) => kpJobKey(j.convId, j.index) === key)) return;
+  kpQueue.push({ convId, index });
+  renderToc();
+  runKpQueue();
+}
+
+async function runKpQueue() {
+  if (kpRunning.size || abortCtrl) return; // une demande à la fois, jamais pendant une réponse
+  const job = kpQueue.shift();
+  if (!job) return;
+  const key = kpJobKey(job.convId, job.index);
+  kpRunning.add(key);
+  renderToc();
+  try {
+    await fetchKeypoints(job);
+  } catch (err) {
+    const conv = state.conversations.find((c) => c.id === job.convId);
+    const n = conv ? conv.messages.slice(0, job.index).filter((m) => m.role === "user").length : "?";
+    showBanner(`Points clés de la question ${n} : ${err.message}`);
+  } finally {
+    kpRunning.delete(key);
+    renderToc();
+    renderStats();
+    runKpQueue();
+  }
+}
+
+async function fetchKeypoints({ convId, index }) {
+  const conv = state.conversations.find((c) => c.id === convId);
+  const m = conv?.messages[index];
+  if (!m) return;
+  let q = index - 1;
+  while (q >= 0 && conv.messages[q].role !== "user") q--;
+  const provider = els.provider.value;
+  const model = els.model.value.trim();
+  if (!model) throw new Error("choisis un modèle.");
+  const res = await fetch("/api/keypoints", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ provider, model, question: conv.messages[q]?.content || "", answer: m.content }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Erreur HTTP ${res.status}`);
+  if (conv.messages[index] !== m) return; // la réponse a été régénérée entretemps
+
+  // Position de chaque citation dans le texte affiché (rendu hors écran, même calcul que les repères).
+  const probe = document.createElement("div");
+  probe.innerHTML = renderMarkdown(m.content);
+  const marks = data.items.map((it) => {
+    const found = anchorFor(probe, it.quote, it.title);
+    return { id: uid(), level: 2, ai: true, text: it.title, quote: found ? found.quote : "", pos: found ? found.loc.pos : 1e9 };
+  });
+  m.marks = [...(m.marks || []).filter((x) => !x.ai), ...marks].sort((a, b) => a.pos - b.pos);
+  const usedModel = data.model || model;
+  m.kpMeta = { model: usedModel, provider, usage: data.usage, price: priceFor(provider, usedModel) || undefined };
+  save();
+  if (current()?.id === convId) rerenderMessage(index);
+}
+
+// Retrouve l'endroit d'un point clé dans la réponse. Citation exacte d'abord ; sinon (petits
+// modèles qui reformulent), la phrase qui partage le plus de mots avec la citation et le titre.
+function anchorFor(root, quote, title) {
+  if (quote) {
+    const loc = locateQuote(root, quote);
+    if (loc) return { quote: quote.replace(/\s+/g, " ").trim(), loc };
+  }
+  const words = (t) => fold(t).match(/[\p{L}\p{N}]{4,}/gu) || [];
+  const target = new Set(words(`${quote || ""} ${title || ""}`));
+  if (!target.size) return null;
+  let best = "", bestScore = 0;
+  for (const el of root.querySelectorAll("p, li, h1, h2, h3, h4, blockquote, td")) {
+    if (el.querySelector("p, li, blockquote")) continue; // seulement les blocs de texte « feuilles »
+    for (const sentence of el.textContent.split(/(?<=[.!?:;])\s+/)) {
+      const w = new Set(words(sentence));
+      let hit = 0;
+      for (const x of target) if (w.has(x)) hit++;
+      const score = hit / target.size;
+      if (score > bestScore) { bestScore = score; best = sentence; }
+    }
+  }
+  if (bestScore < 0.3) return null;
+  const q = best.trim().split(/\s+/).slice(0, 12).join(" ");
+  const loc = locateQuote(root, q);
+  return loc ? { quote: q, loc } : null;
+}
+
+els.kpAutoBtn.addEventListener("click", () => {
+  state.prefs.autoKeypoints = !state.prefs.autoKeypoints;
+  save();
+  renderToc();
+  // Activation : on complète aussi les réponses déjà présentes dans cette conversation.
+  const conv = current();
+  if (state.prefs.autoKeypoints && conv) conv.messages.forEach((m, i) => enqueueKeypoints(conv.id, i));
+});
+
 // Barre flottante qui apparaît quand on sélectionne du texte dans une réponse.
 let selInfo = null;
-function hideSelToolbar() { els.selToolbar.hidden = true; selInfo = null; }
+function hideSelToolbar() {
+  els.selToolbar.hidden = true;
+  els.selToolbar.classList.remove("naming");
+  selInfo = null;
+}
+const isTouch = () => matchMedia("(pointer: coarse)").matches;
 
 function onSelectionEnd() {
   const sel = window.getSelection();
@@ -1052,7 +1218,9 @@ function onSelectionEnd() {
   const w = els.selToolbar.offsetWidth;
   const h = els.selToolbar.offsetHeight;
   const left = Math.min(window.innerWidth - w / 2 - 8, Math.max(w / 2 + 8, r.left + r.width / 2));
-  const top = r.top - h - 10 > 8 ? r.top - h - 10 : r.bottom + 10;
+  // Sur écran tactile, le menu natif (Copier…) s'affiche au-dessus : on se place en dessous.
+  const below = isTouch() || r.top - h - 10 <= 8;
+  const top = below ? Math.min(window.innerHeight - h - 8, r.bottom + 12) : r.top - h - 10;
   els.selToolbar.style.left = `${left}px`;
   els.selToolbar.style.top = `${top}px`;
 }
@@ -1065,22 +1233,52 @@ els.messages.addEventListener("click", (e) => {
 
 els.messages.addEventListener("mouseup", () => setTimeout(onSelectionEnd, 0));
 els.messages.addEventListener("keyup", (e) => { if (e.shiftKey) onSelectionEnd(); });
-els.messages.addEventListener("scroll", hideSelToolbar);
-document.addEventListener("selectionchange", () => { if (window.getSelection()?.isCollapsed) hideSelToolbar(); });
-els.selToolbar.addEventListener("mousedown", (e) => e.preventDefault()); // garde la sélection
+els.messages.addEventListener("scroll", () => { if (!selInfo?.naming) hideSelToolbar(); });
+let selTimer = 0;
+document.addEventListener("selectionchange", () => {
+  if (selInfo?.naming) return; // saisie du titre en cours : la sélection est déjà mémorisée
+  if (window.getSelection()?.isCollapsed) return hideSelToolbar();
+  // Écran tactile : pas de mouseup fiable, on attend que la sélection se stabilise.
+  if (isTouch()) { clearTimeout(selTimer); selTimer = setTimeout(onSelectionEnd, 450); }
+});
+els.selToolbar.addEventListener("mousedown", (e) => { if (e.target !== els.selTitle) e.preventDefault(); }); // garde la sélection
 els.selToolbar.addEventListener("click", (e) => {
-  const btn = e.target.closest("button[data-level]");
+  const btn = e.target.closest("button");
   if (!btn || !selInfo) return;
-  const { index, quote } = selInfo;
+  if (btn.dataset.act === "name") {
+    // « Nommer… » : l'utilisateur écrit lui-même le titre affiché dans le sommaire.
+    selInfo.naming = true;
+    els.selToolbar.classList.add("naming");
+    els.selTitle.value = "";
+    els.selTitle.focus();
+    return;
+  }
+  if (btn.dataset.act === "cancel") { hideSelToolbar(); return; }
+  if (!btn.dataset.level) return;
+  const { index, quote, naming } = selInfo;
+  const custom = naming ? els.selTitle.value : "";
+  if (naming && !custom.trim()) { els.selTitle.focus(); return; }
   window.getSelection().removeAllRanges();
   hideSelToolbar();
-  addMark(index, quote, Number(btn.dataset.level));
+  addMark(index, quote, Number(btn.dataset.level), custom);
+});
+els.selTitle.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); els.selToolbar.querySelector(".sel-form button[data-level]").click(); }
+  else if (e.key === "Escape") hideSelToolbar();
 });
 let tocRaf = 0;
 els.messages.addEventListener("scroll", () => {
   if (!tocRaf) tocRaf = requestAnimationFrame(() => { tocRaf = 0; updateTocActive(); });
 });
 els.tocBtn.addEventListener("click", () => {
+  if (isNarrow()) {
+    // Petit écran : le sommaire s'ouvre en panneau par-dessus la conversation.
+    tocOpenNarrow = els.toc.hidden;
+    if (tocOpenNarrow && isPhone()) setSidebar(false);
+    renderToc();
+    updateBackdrop();
+    return;
+  }
   state.prefs.tocHidden = !els.toc.hidden;
   save();
   renderToc();
@@ -1212,6 +1410,9 @@ async function sendMessage(text, attachments = []) {
     if (!reply.thinking) delete reply.thinking;
     save();
     renderAll();
+    const owner = state.conversations.find((c) => c.messages.includes(reply));
+    if (state.prefs.autoKeypoints && owner) enqueueKeypoints(owner.id, owner.messages.indexOf(reply));
+    runKpQueue(); // reprend les points clés mis en attente pendant la réponse
   }
   return true;
 }
@@ -1719,9 +1920,44 @@ els.toggleSystem.addEventListener("click", () => { els.systemPanel.hidden = !els
 function setSidebar(open) {
   els.sidebar.classList.toggle("collapsed", !open);
   els.openSidebar.hidden = open;
-  state.prefs.sidebarClosed = !open;
-  save();
+  // Sur téléphone, la barre latérale est un panneau temporaire : on ne mémorise pas son état.
+  if (!isPhone()) { state.prefs.sidebarClosed = !open; save(); }
+  if (open && isPhone() && tocOpenNarrow) { tocOpenNarrow = false; renderToc(); }
+  updateBackdrop();
 }
+
+// ---------------------------------------------------------------------------
+// Petits écrans : barre latérale et sommaire en panneaux par-dessus la conversation
+// ---------------------------------------------------------------------------
+function isNarrow() { return window.innerWidth < 900; }
+function isPhone() { return window.innerWidth < 760; }
+var tocOpenNarrow = false; // var : utilisé par renderToc avant cette ligne
+
+function updateBackdrop() {
+  const sideOpen = isPhone() && !els.sidebar.classList.contains("collapsed");
+  const tocOpen = isNarrow() && !els.toc.hidden;
+  els.backdrop.hidden = !(sideOpen || tocOpen);
+}
+function closeDrawers() {
+  if (isPhone() && !els.sidebar.classList.contains("collapsed")) setSidebar(false);
+  if (isNarrow() && tocOpenNarrow) { tocOpenNarrow = false; renderToc(); }
+  updateBackdrop();
+}
+els.backdrop.addEventListener("click", closeDrawers);
+els.tocClose.addEventListener("click", () => {
+  if (isNarrow()) { closeDrawers(); return; }
+  state.prefs.tocHidden = true; save(); renderToc();
+});
+// Choisir une conversation ou en créer une referme la barre latérale sur téléphone.
+els.convList.addEventListener("click", (e) => {
+  if (isPhone() && e.target.closest(".conv") && !e.target.closest("button, input")) setSidebar(false);
+});
+els.newChat.addEventListener("click", () => { if (isPhone()) setSidebar(false); });
+let wasNarrow = isNarrow();
+window.addEventListener("resize", () => {
+  if (isNarrow() !== wasNarrow) { wasNarrow = isNarrow(); tocOpenNarrow = false; renderToc(); }
+  updateBackdrop();
+});
 els.toggleSidebar.addEventListener("click", () => setSidebar(false));
 els.openSidebar.addEventListener("click", () => setSidebar(true));
 if (state.prefs.sidebarClosed || window.innerWidth < 760) { els.sidebar.classList.add("collapsed"); els.openSidebar.hidden = false; }

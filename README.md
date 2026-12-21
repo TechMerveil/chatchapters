@@ -19,7 +19,9 @@ Interface web pour dialoguer avec plusieurs LLM via leurs API, avec réponses en
 - **Titres auto** : les titres que le modèle écrit dans ses réponses (`##`, `###`…) apparaissent dans le sommaire sous la question (bouton « # Titres auto » pour les masquer)
 - **Recherche dans la conversation** (loupe en haut ou Ctrl+F) : insensible aux majuscules et aux accents, résultats surlignés, navigation avec Entrée / Maj+Entrée ; le sommaire indique le nombre de résultats par question et estompe les autres
 - **Blocs de code** : coloration syntaxique (Python, JavaScript, SQL, HTML, JSON…) et bouton **Copier** sur chaque bloc
-- **Repères dans le sommaire** : sélectionne un passage d'une réponse, puis « + Titre » ou « + Sous-titre » ; il est surligné dans la réponse et ajouté sous la question correspondante (double-clic pour renommer, ✕ pour retirer)
+- **Repères dans le sommaire** : sélectionne un passage d'une réponse, puis « + Titre » ou « + Sous-titre » ; il est surligné dans la réponse et ajouté sous la question correspondante (double-clic pour renommer, ✕ pour retirer). **« ✎ Nommer… »** permet d'écrire soi-même le titre affiché dans le sommaire (Entrée = titre)
+- **Points clés IA (sommaire mixte)** : sous chaque question, le modèle ajoute 2 à 5 points clés de sa réponse (✦), ancrés sur la phrase concernée et soulignés dans le texte ; un clic y ramène directement. Bouton ✦ à droite d'une question pour la traiter seule, ou « ✦ Points clés auto » pour le faire après chaque réponse (un petit appel au modèle par réponse, compté dans le coût). Les points clés qui répètent un titre `##` déjà présent sont masqués
+- **Mobile et petits écrans** : barre latérale et sommaire en panneaux par-dessus la conversation (fond assombri, bouton ✕) ; un clic dans le sommaire referme le panneau et amène au passage ; sélection tactile prise en charge pour les repères
 - **Modifier** une question déjà envoyée : la suite de la conversation est régénérée
 - Conversations : **recherche** (titres et contenu), **épingler** ☆, **renommer** ✎ (ou double-clic)
 - **Export Markdown** de la conversation (bouton ⤓), avec sommaire
