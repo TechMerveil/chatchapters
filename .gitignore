@@ -1,2 +1,6 @@
 node_modules/
 .env
+
+# Notes privées (non publiées)
+AMELIORATIONS.md
+POSTS.md
