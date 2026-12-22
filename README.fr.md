@@ -1,14 +1,51 @@
-# LLM Chatbot : un sommaire pour les longues conversations avec une IA
+# Un sommaire pour les conversations avec une IA
 
-**Les longues conversations avec une IA sont difficiles à relire.** Après vingt questions, la réponse dont on a besoin est perdue dans un mur de texte, et les chatbots actuels n'offrent qu'une barre de défilement pour la retrouver.
+**Une proposition d'interface ouverte pour les chatbots, avec une version qui fonctionne.**
 
-Ce projet est une proposition ouverte et fonctionnelle : une interface de chat multi-fournisseurs où **chaque conversation a son sommaire**, créé automatiquement et enrichi par toi ou par le modèle.
+Tu as demandé quelque chose d'important au début d'une longue discussion. Quarante messages plus tard, tu veux y revenir, et tu n'as qu'une barre de défilement. Tu fais défiler, tu survoles, tu abandonnes, et tu reposes la question au modèle.
+
+Tous les chatbots ont ce problème, parce qu'ils affichent tous une conversation comme une seule longue colonne. Ce projet propose une solution simple : **donner un sommaire à chaque conversation**, créé automatiquement, enrichi par le modèle et modifiable par toi.
+
+C'est d'abord une **contribution** : des idées d'interface que les équipes de ChatGPT, Claude, Gemini, Grok, Le Chat, l'application Ollama, opencode et des autres outils de chat sont libres de reprendre et d'adapter. C'est aussi un client de chat complet, à installer chez soi, avec des modèles locaux.
 
 **[▶ Essayer la démo en ligne](https://techmerveil.github.io/llm-chatbot/)** (sans clé API, rien à installer) · [English](README.md)
 
 ![Démo : naviguer dans une longue conversation avec le sommaire, puis demander sur un passage](media/demo.gif)
 
-**Fournisseurs :** Claude (Anthropic), OpenAI, Mistral, OpenRouter, Groq et Ollama (local).
+## Le problème
+
+- **Retrouver ce qui a été dit tôt.** Une définition, un chiffre, une liste d'options des premiers messages se retrouvent enfouis sous tout ce qui a suivi.
+- **Relire prend du temps.** Les longues réponses ont une structure (titres, étapes, points clés), mais rien ne la montre en dehors du texte.
+- **Impossible de marquer l'essentiel.** On ne peut pas mettre un signet sur une phrase d'une réponse, la nommer et y revenir.
+- **Les questions de suivi perdent leur contexte.** Pour demander quelque chose sur une phrase d'une longue réponse, il faut la recopier à la main.
+
+## La proposition
+
+Six idées, utilisables séparément. La première ne demande aucun appel supplémentaire au modèle.
+
+| Idée | Ce qu'elle fait | Coût |
+|---|---|---|
+| **Sommaire automatique** | Chaque question devient une entrée cliquable ; les titres écrits par le modèle (`##`) apparaissent dessous. L'entrée en cours de lecture est surlignée. | Gratuit : construit à partir du texte affiché |
+| **Sommaire IA** | En un clic, le modèle résume toute la conversation **par questions** ou **par thèmes**, comme la table des matières d'un livre. Chaque entrée amène au passage exact. | Un appel au modèle, à la demande |
+| **Points clés IA** | Sous chaque question, 2 à 5 points clés de la réponse, ancrés sur la phrase d'origine et soulignés dans le texte. | Un petit appel par réponse, facultatif |
+| **Tes propres repères** | Sélectionne un passage → **+ Titre**, **+ Sous-titre** ou **Nommer…** : il est surligné et ajouté au sommaire. | Gratuit |
+| **Demander sur un passage** | Sélectionne un passage → **❝ Demander** : il est cité au-dessus de ta question, et la citation ramène au passage. | Gratuit |
+| **Recherche reliée au sommaire** | Ctrl+F dans la conversation, sans tenir compte des accents ni des majuscules ; le sommaire indique le nombre de résultats par question. | Gratuit |
+
+## Pour les équipes qui créent des interfaces de chat
+
+Tout est sous licence MIT : les idées, les prompts et le code peuvent être repris.
+
+- **Commencer par la partie gratuite.** Le sommaire automatique lit seulement les questions et les titres déjà présents dans les réponses. Il marche avec n'importe quel modèle, ne coûte rien et règle déjà le « où était-ce ? ».
+- **Des ancres, pas des positions.** Les entrées du sommaire IA et les points clés désignent un message et une courte citation exacte. L'interface retrouve la citation dans le texte affiché et y fait défiler : les liens résistent au réaffichage, au redimensionnement et aux modifications ailleurs dans la conversation.
+- **Les prompts sont dans [`server.js`](server.js)** (`outlinePrompt`, `KEYPOINTS_PROMPT`). Ils demandent un JSON compact et fonctionnent avec de petits modèles (testés jusqu'à un modèle local de 7B).
+- **S'intègre à la mise en page existante.** Le sommaire est un panneau latéral sur ordinateur et un tiroir sur mobile ; la barre de sélection prolonge celle que la plupart des chatbots affichent déjà.
+
+Les retours des personnes qui construisent ces produits sont ce qui peut le plus aider ce dépôt : ouvre une issue, ou reprends les idées et dis ce qui a marché.
+
+## Pour les amateurs d'IA locale
+
+Le projet est aussi un client de chat complet qui tourne sur ta machine, avec **Ollama** (local et gratuit) ou Claude (Anthropic), OpenAI, Mistral, OpenRouter et Groq. Les conversations restent dans ton navigateur et les clés API sur ta machine. Interface en **anglais et en français** (bouton en bas de la barre latérale).
 
 ## Fonctionnalités
 
@@ -72,6 +109,7 @@ public/index.html  Page
 public/style.css   Styles
 public/app.js      Logique de l'interface
 public/store.js    Stockage des conversations (IndexedDB)
+public/i18n.js     Langue de l'interface (anglais / français)
 demo/              Mode démo : réponses préenregistrées et conversations d'exemple, sans serveur
 scripts/           build-demo.mjs construit la démo statique dans docs/ (GitHub Pages)
 .env               Tes clés API (non versionné)
@@ -105,5 +143,7 @@ deepseek: {
 | `POST /api/chat` | `{ provider, model, system, effort, messages }` → flux NDJSON d'événements `text`, `thinking`, `notice`, `error`, `done` |
 
 ## Licence
+
+Projet indépendant, sans lien avec les entreprises ni les produits cités.
 
 [MIT](LICENSE)

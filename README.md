@@ -1,31 +1,42 @@
-# LLM Chatbot: a table of contents for long AI conversations
+# A table of contents for AI conversations
 
-**Long conversations with an AI are hard to re-read.** After twenty questions, the answer you need is somewhere in a wall of text, and today's chatbots give you nothing but a scrollbar to find it.
+**An open UX proposal for chatbot interfaces, with a working implementation.**
 
-This project is an open, working proposal for that problem: a multi-provider chat interface (Claude, OpenAI, Mistral, OpenRouter, Groq, Ollama) where **every conversation gets a table of contents**, built automatically and refined by you or by the model.
+You asked something important at the start of a long chat. Forty messages later you want to go back to it, and all you have is a scrollbar. You scroll, you skim, you give up, and you ask the model again.
+
+Every chatbot has this problem, because every chatbot shows a conversation as one long scrolling column. This project proposes a simple fix: **give every conversation a table of contents**, built automatically, refined by the model, and editable by you.
+
+It is meant as a **contribution**: a set of interface ideas that the teams building ChatGPT, Claude, Gemini, Grok, Le Chat, the Ollama app, opencode and other chat tools are free to take and adapt. It is also a complete chat client you can run yourself, with local models.
 
 **[▶ Try the live demo](https://techmerveil.github.io/llm-chatbot/)** (no API key, nothing to install) · [Version française](README.fr.md)
 
 ![Demo: jumping through a long conversation from its table of contents, then asking about a selected passage](media/demo.gif)
 
-> The interface is in French for now; the ideas are language-independent, and the AI features answer in the language of the conversation.
+## The problem
 
-## What it adds to a chat interface
+- **Finding something said early.** A definition, a number, a list of options from the first messages is buried under everything that came after.
+- **Re-reading is slow.** Long answers have structure (headings, steps, key points) but nothing exposes it outside the text itself.
+- **No way to mark what matters.** You cannot bookmark a sentence in an answer, name it, and come back to it.
+- **Follow-up questions lose their context.** Asking about one sentence of a long answer means copying it by hand.
 
-| | |
-|---|---|
-| **Automatic table of contents** | Every question becomes a clickable entry. The headings the model writes (`##`) appear under it. The entry you are reading is highlighted as you scroll. |
-| **AI outline** | One click and the model outlines the whole conversation, either **by questions** or **by themes**, like the contents page of a book. Each entry jumps to the exact passage. |
-| **AI key points** | Under each question, 2–5 key points of the answer, anchored on the sentence they come from and underlined in the text. |
-| **Your own landmarks** | Select a passage in an answer → **+ Titre** (title), **+ Sous-titre** (subtitle) or **Nommer…** (name it): it is highlighted and added to the table of contents. |
-| **Ask about a passage** | Select a passage → **❝ Demander** (ask): it is quoted above your question, and the quote stays clickable to jump back to it. |
-| **Search inside the conversation** | Ctrl+F, accent- and case-insensitive; the table of contents shows how many hits each question has. |
+## The proposal
+
+Six patterns, each usable on its own. The first one needs no extra model call at all.
+
+| Pattern | What it does | Cost |
+|---|---|---|
+| **Automatic table of contents** | Each question becomes a clickable entry; the headings the model writes (`##`) appear under it. The entry you are reading is highlighted as you scroll. | Free: built from the text already on screen |
+| **AI outline** | One click: the model outlines the whole conversation **by questions** or **by themes**, like the contents page of a book. Each entry jumps to the exact passage. | One model call, on demand |
+| **AI key points** | Under each question, 2 to 5 key points of the answer, anchored on the sentence they come from and underlined in the text. | One small call per answer, optional |
+| **Your own landmarks** | Select a passage → **+ Title**, **+ Subtitle** or **Name…**: it is highlighted and added to the table of contents. | Free |
+| **Ask about a passage** | Select a passage → **❝ Ask**: it is quoted above your question, and the quote stays clickable to jump back to it. | Free |
+| **Search linked to the contents** | Ctrl+F inside the conversation, accent- and case-insensitive; the table of contents shows how many matches each question has. | Free |
 
 ![Overview: conversation in the middle, AI outline by themes on the right](media/hero.png)
 
 <table>
 <tr>
-<td width="50%"><img src="media/selection.png" alt="Selecting a passage shows Demander, Titre, Sous-titre and Nommer"></td>
+<td width="50%"><img src="media/selection.png" alt="Selecting a passage shows Ask, Title, Subtitle and Name"></td>
 <td width="50%"><img src="media/ask.png" alt="The selected passage is quoted above the question"></td>
 </tr>
 <tr>
@@ -36,15 +47,28 @@ This project is an open, working proposal for that problem: a multi-provider cha
 
 <p align="center"><img src="media/mobile-toc.png" alt="Mobile: the table of contents opens as a panel" width="280"></p>
 
-## Also a complete chat client
+## For teams building chat interfaces
 
-- Streaming answers from **Claude, OpenAI, Mistral, OpenRouter, Groq and Ollama** (local models, free). Switch model mid-conversation.
-- Claude: adaptive thinking (summary shown), effort setting, prompt caching.
-- Attachments (images and text/code files), voice dictation, prompt library, Markdown export with its table of contents.
-- Response time and **estimated cost** per answer and per conversation.
+Everything here is MIT-licensed: copy the ideas, the prompts or the code.
+
+- **Start with the free part.** The automatic table of contents only reads the questions and the headings already in the answers. It works for any model, costs nothing, and already solves "where was that?".
+- **Anchors, not positions.** AI outline entries and key points point to a message plus a short exact quote from it. The interface finds the quote in the rendered text and scrolls to it, so links survive re-rendering, resizing and edits elsewhere in the chat.
+- **The prompts are in [`server.js`](server.js)** (`outlinePrompt`, `KEYPOINTS_PROMPT`). They ask for compact JSON and work with small models (tested down to a 7B local model).
+- **It fits the existing layout.** The table of contents is a side panel on desktop and a drawer on mobile; the selection toolbar extends the one most chatbots already show.
+
+Feedback from people who build these products is the most useful thing this repository can get: open an issue, or reuse the ideas and say what worked.
+
+## For local AI users
+
+It is also a complete chat client that runs on your own machine:
+
+- Streaming answers from **Ollama** (local and free) as well as **Claude, OpenAI, Mistral, OpenRouter and Groq**. Switch model mid-conversation.
+- Attachments (images, text and code files), voice dictation, prompt library, Markdown export with the table of contents.
+- Response time and **estimated cost** per answer and per conversation (local models show "free").
 - Conversations stay in your browser (IndexedDB). **API keys stay on your machine**, in the local server's `.env`, never in the page.
+- Interface in **English and French** (button at the bottom of the sidebar).
 
-## Run it locally
+### Run it
 
 Requires Node.js 22+.
 
@@ -57,6 +81,7 @@ npm start                # http://localhost:3210
 ```
 
 On Windows, double-click `start.bat`; on Mac, double-click `start.command`. Both install the dependencies, create `.env` and open the browser. (On Mac, the first time, macOS may block a downloaded script: right-click `start.command` → **Open**, or run `chmod +x start.command` if it lost its permissions.)
+
 No key at all? Install [Ollama](https://ollama.com), pull a model (`ollama pull qwen2.5:7b`) and pick "Ollama" in the app.
 
 ## How it is built
@@ -65,7 +90,7 @@ No framework, no build step: an Express server that relays requests to the provi
 
 ```
 server.js          Express server: providers, streaming (NDJSON), AI outline and key points
-public/            The interface (index.html, style.css, app.js, store.js for IndexedDB)
+public/            The interface (index.html, style.css, app.js, i18n.js, store.js for IndexedDB)
 demo/              Demo mode: canned answers and sample conversations, no server
 scripts/           build-demo.mjs builds the static demo into docs/ (GitHub Pages)
 ```
@@ -74,10 +99,6 @@ The live demo is the same interface with a small script (`demo/demo.js`) that an
 
 Any OpenAI-compatible provider can be added with one entry in `PROVIDERS` in `server.js`.
 
-## Why share it
-
-Chatbots have become the place where people learn, plan and think through long problems, but their interface is still a single scrolling column. This project shows a few concrete, tested ideas for navigating long conversations. Feedback, issues and forks are welcome, and if you build chat products, feel free to take whatever is useful.
-
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). This is an independent project, not affiliated with any of the companies or products named above.
