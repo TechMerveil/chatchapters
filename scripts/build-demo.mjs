@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(ROOT, "docs");
-const REPO_URL = process.env.DEMO_REPO_URL || "https://github.com/TechMerveil/llm-chatbot";
+const REPO_URL = process.env.DEMO_REPO_URL || "https://github.com/TechMerveil/chatchapters";
 
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.cpSync(path.join(ROOT, "public"), OUT, { recursive: true });
@@ -37,7 +37,7 @@ let html = fs.readFileSync(indexPath, "utf8");
 const appTag = '<script src="app.js" type="module"></script>';
 if (!html.includes(appTag) || !html.includes("</head>")) throw new Error("index.html a changé : mets à jour build-demo.mjs.");
 html = html
-  .replace("<title>LLM Chatbot</title>", "<title>LLM Chatbot · demo</title>")
+  .replace("<title>ChatChapters</title>", "<title>ChatChapters · demo</title>")
   .replace("</head>", `  <link rel="stylesheet" href="demo.css?v=${buildId}">\n</head>`)
   .replace(appTag, `<script src="demo-data.js?v=${buildId}"></script>\n  <script src="demo.js?v=${buildId}"></script>\n  ${appTag.replace("app.js", `app.js?v=${buildId}`)}`);
 fs.writeFileSync(indexPath, html);

@@ -1,4 +1,4 @@
-# Un sommaire pour les conversations avec une IA
+# ChatChapters : un sommaire pour les conversations avec une IA
 
 **Une proposition d'interface ouverte pour les chatbots, avec une version qui fonctionne.**
 
@@ -8,7 +8,7 @@ Tous les chatbots ont ce problème, parce qu'ils affichent tous une conversation
 
 C'est d'abord une **contribution** : des idées d'interface que les équipes de ChatGPT, Claude, Gemini, Grok, Le Chat, l'application Ollama, opencode et des autres outils de chat sont libres de reprendre et d'adapter. C'est aussi un client de chat complet, à installer chez soi, avec des modèles locaux.
 
-**[▶ Essayer la démo en ligne](https://techmerveil.github.io/llm-chatbot/)** (sans clé API, rien à installer) · [English](README.md)
+**[▶ Essayer la démo en ligne](https://techmerveil.github.io/chatchapters/)** (sans clé API, rien à installer) · [English](README.md)
 
 > 🌟 **Tu aimerais avoir ça dans le chatbot que tu utilises tous les jours ?** Donne une étoile au dépôt. Chaque étoile rend l'idée plus visible et l'aide à arriver jusqu'aux équipes qui peuvent l'intégrer à leurs produits.
 
@@ -47,7 +47,7 @@ Les retours des personnes qui construisent ces produits sont ce qui peut le plus
 
 ## Aide-le à arriver jusqu'à eux 🌟
 
-Ce projet a un seul but : que les chatbots utilisés chaque jour cessent de rendre les longues conversations difficiles à parcourir. Un petit dépôt n'y arrive que si on le voit. Si tu veux un sommaire dans ton propre chatbot, **[donne une étoile au dépôt](https://github.com/TechMerveil/llm-chatbot)** et partage la [démo en ligne](https://techmerveil.github.io/llm-chatbot/) : chaque étoile et chaque partage augmentent ses chances d'arriver jusqu'aux équipes qui décident.
+Ce projet a un seul but : que les chatbots utilisés chaque jour cessent de rendre les longues conversations difficiles à parcourir. Un petit dépôt n'y arrive que si on le voit. Si tu veux un sommaire dans ton propre chatbot, **[donne une étoile au dépôt](https://github.com/TechMerveil/chatchapters)** et partage la [démo en ligne](https://techmerveil.github.io/chatchapters/) : chaque étoile et chaque partage augmentent ses chances d'arriver jusqu'aux équipes qui décident.
 
 ## Pour les amateurs d'IA locale
 

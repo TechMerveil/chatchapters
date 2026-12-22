@@ -83,7 +83,7 @@ function getClient(id) {
     client = new OpenAI({
       apiKey: p.envKey ? process.env[p.envKey] : "ollama",
       baseURL: p.baseURL,
-      defaultHeaders: id === "openrouter" ? { "X-Title": "LLM Chatbot" } : undefined,
+      defaultHeaders: id === "openrouter" ? { "X-Title": "ChatChapters" } : undefined,
     });
   }
   clients.set(id, client);
@@ -597,7 +597,7 @@ function describeError(err, p) {
 }
 
 app.listen(PORT, () => {
-  console.log(`LLM Chatbot ready on http://localhost:${PORT}`);
+  console.log(`ChatChapters ready on http://localhost:${PORT}`);
   for (const [id, p] of Object.entries(PROVIDERS)) {
     console.log(`  ${isConfigured(id) ? "✓" : "·"} ${p.label}${isConfigured(id) ? "" : ` (${p.envKey} missing)`}`);
   }

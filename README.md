@@ -1,4 +1,4 @@
-# A table of contents for AI conversations
+# ChatChapters: a table of contents for AI conversations
 
 **An open UX proposal for chatbot interfaces, with a working implementation.**
 
@@ -8,7 +8,7 @@ Every chatbot has this problem, because every chatbot shows a conversation as on
 
 It is meant as a **contribution**: a set of interface ideas that the teams building ChatGPT, Claude, Gemini, Grok, Le Chat, the Ollama app, opencode and other chat tools are free to take and adapt. It is also a complete chat client you can run yourself, with local models.
 
-**[▶ Try the live demo](https://techmerveil.github.io/llm-chatbot/)** (no API key, nothing to install) · [Version française](README.fr.md)
+**[▶ Try the live demo](https://techmerveil.github.io/chatchapters/)** (no API key, nothing to install) · [Version française](README.fr.md)
 
 > 🌟 **Want this in the chatbot you use every day?** Star the repository. Every star makes the idea more visible, and helps it reach the teams who can build it into their products.
 
@@ -62,7 +62,7 @@ Feedback from people who build these products is the most useful thing this repo
 
 ## Help it reach them 🌟
 
-This project has one goal: that the chatbots people use every day stop making long conversations hard to navigate. A small repository only gets there if people see it. If you would like a table of contents in your own chatbot, **[star the repository](https://github.com/TechMerveil/llm-chatbot)** and share the [live demo](https://techmerveil.github.io/llm-chatbot/): each star and each share makes it more likely to reach the teams who decide.
+This project has one goal: that the chatbots people use every day stop making long conversations hard to navigate. A small repository only gets there if people see it. If you would like a table of contents in your own chatbot, **[star the repository](https://github.com/TechMerveil/chatchapters)** and share the [live demo](https://techmerveil.github.io/chatchapters/): each star and each share makes it more likely to reach the teams who decide.
 
 ## For local AI users
 
@@ -79,8 +79,8 @@ It is also a complete chat client that runs on your own machine:
 Requires Node.js 22+.
 
 ```bash
-git clone https://github.com/TechMerveil/llm-chatbot.git
-cd llm-chatbot
+git clone https://github.com/TechMerveil/chatchapters.git
+cd chatchapters
 npm install
 cp .env.example .env     # then paste the keys of the providers you use
 npm start                # http://localhost:3210

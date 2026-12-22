@@ -3,7 +3,7 @@
 # Installe les dépendances et crée .env si besoin, lance le serveur et ouvre le navigateur.
 # Fonctionne aussi sous Linux : ./start.command
 cd "$(dirname "$0")" || exit 1
-printf '\033]0;LLM Chatbot\007' # titre de la fenêtre du Terminal
+printf '\033]0;ChatChapters\007' # titre de la fenêtre du Terminal
 
 pause_and_exit() {
   echo
