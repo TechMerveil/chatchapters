@@ -5,7 +5,12 @@
 (() => {
   const DEMO = window.DEMO || { conversations: [] };
   const REPO = DEMO.repoUrl || "https://github.com";
-  const MODEL = "démo";
+  // Même choix de langue que public/i18n.js.
+  const FR = (() => {
+    try { const l = localStorage.getItem("llm-chatbot:lang"); if (l) return l === "fr"; } catch { /* ignoré */ }
+    return (navigator.language || "").toLowerCase().startsWith("fr");
+  })();
+  const MODEL = FR ? "démo" : "demo";
   const STORE_KEY = "llm-chatbot:v1";
   const SEEDED_KEY = "llm-chatbot:demo-seeded";
 
@@ -71,7 +76,7 @@
       .map((s) => ({ title: clip(s.split(/\s+/).slice(0, 7).join(" ").replace(/[,;:.]$/, ""), 60), quote: s }));
   }
 
-  const REPLY = [
+  const REPLY = FR ? [
     "**Ceci est la démo en ligne : aucun modèle d'IA ne répond ici.** Les réponses de cette page sont préenregistrées.",
     "",
     "Essaie plutôt ce que l'interface apporte aux longues conversations :",
@@ -82,6 +87,17 @@
     "- **Ctrl+F** : recherche dans la conversation.",
     "",
     `Pour discuter avec Claude, GPT, Mistral, Groq, OpenRouter ou un modèle local (Ollama), installe le projet : ${REPO}`,
+  ].join("\n") : [
+    "**This is the online demo: no AI model answers here.** The answers on this page are pre-recorded.",
+    "",
+    "Try what the interface brings to long conversations instead:",
+    "",
+    "- **Contents** (right panel): one clickable entry per question.",
+    "- **AI outline**: by questions or by themes, like a book.",
+    "- **Highlight a passage** in an answer: *Title*, *Subtitle*, *Name…* or *❝ Ask*.",
+    "- **Ctrl+F**: search inside the conversation.",
+    "",
+    `To chat with Claude, GPT, Mistral, Groq, OpenRouter or a local model (Ollama), install the project: ${REPO}`,
   ].join("\n");
 
   function chatStream() {
@@ -106,7 +122,7 @@
     }
     const body = init.body ? JSON.parse(init.body) : {};
     if (url.pathname.endsWith("/api/providers")) {
-      return json([{ id: "demo", label: "Démo (sans clé API)", configured: true, envKey: "", defaultModel: MODEL, suggestedModels: [MODEL], supportsEffort: false }]);
+      return json([{ id: "demo", label: FR ? "Démo (sans clé API)" : "Demo (no API key)", configured: true, envKey: "", defaultModel: MODEL, suggestedModels: [MODEL], supportsEffort: false }]);
     }
     if (url.pathname.endsWith("/api/models")) return json({ models: [MODEL], pricing: {}, free: true });
     if (url.pathname.endsWith("/api/chat")) return chatStream();
@@ -129,7 +145,7 @@
     a.href = REPO;
     a.target = "_blank";
     a.rel = "noopener";
-    a.innerHTML = "<b>Démo</b> · réponses préenregistrées · <u>voir sur GitHub</u>";
+    a.innerHTML = FR ? "<b>Démo</b> · réponses préenregistrées · <u>voir sur GitHub</u>" : "<b>Demo</b> · pre-recorded answers · <u>view on GitHub</u>";
     document.body.append(a);
   });
 })();

@@ -78,6 +78,8 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 
 .side-foot { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); padding: 10px; border-top: 1px solid var(--border); }
 .side-foot .dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; flex-shrink: 0; }
+.lang-btn { margin-left: auto; flex-shrink: 0; font: inherit; font-size: 11px; font-weight: 600; color: var(--muted); background: none; border: 1px solid var(--border); border-radius: 6px; padding: 2px 7px; cursor: pointer; }
+.lang-btn:hover { color: var(--text, inherit); border-color: var(--muted); }
 
 /* ======================= Zone principale ======================= */
 .main { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }

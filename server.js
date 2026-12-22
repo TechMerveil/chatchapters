@@ -7,6 +7,7 @@ import OpenAI from "openai";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 // Chemins relatifs au dossier du projet, quel que soit le dossier de lancement.
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -178,6 +179,11 @@ const app = express();
 app.use(express.json({ limit: "20mb" }));
 app.use(express.static(path.join(ROOT, "public")));
 
+// Langue de l'interface (en-tête X-UI-Lang envoyé par la page) : les messages d'erreur la suivent.
+const uiLang = new AsyncLocalStorage();
+app.use((req, _res, next) => uiLang.run(req.get("X-UI-Lang") === "fr" ? "fr" : "en", next));
+const tr = (fr, en) => (uiLang.getStore() === "fr" ? fr : en);
+
 app.get("/api/providers", (_req, res) => {
   res.json(
     Object.entries(PROVIDERS).map(([id, p]) => ({
@@ -199,7 +205,7 @@ const modelCache = new Map();
 app.get("/api/models", async (req, res) => {
   const id = String(req.query.provider || "");
   const p = PROVIDERS[id];
-  if (!p) return res.status(400).json({ error: "Fournisseur inconnu" });
+  if (!p) return res.status(400).json({ error: tr("Fournisseur inconnu", "Unknown provider") });
   const cached = modelCache.get(id);
   if (cached && Date.now() - cached.at < 10 * 60 * 1000) return res.json(cached.data);
 
@@ -228,10 +234,10 @@ app.get("/api/models", async (req, res) => {
 app.post("/api/chat", async (req, res) => {
   const { provider, model, system, messages, effort } = req.body || {};
   const p = PROVIDERS[provider];
-  if (!p) return res.status(400).json({ error: "Fournisseur inconnu" });
-  if (!model) return res.status(400).json({ error: "Aucun modèle choisi" });
+  if (!p) return res.status(400).json({ error: tr("Fournisseur inconnu", "Unknown provider") });
+  if (!model) return res.status(400).json({ error: tr("Aucun modèle choisi", "No model selected") });
   if (!Array.isArray(messages) || messages.length === 0) {
-    return res.status(400).json({ error: "Aucun message" });
+    return res.status(400).json({ error: tr("Aucun message", "No messages") });
   }
 
   // Réponse en flux NDJSON : une ligne JSON par événement.
@@ -326,12 +332,12 @@ function transcriptOf(messages) {
 function parseOutline(text, count) {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("Le modèle n'a pas renvoyé de sommaire lisible. Réessaie ou choisis un autre modèle.");
+  if (start < 0 || end <= start) throw new Error(tr("Le modèle n'a pas renvoyé de sommaire lisible. Réessaie ou choisis un autre modèle.", "The model did not return a readable outline. Try again or choose another model."));
   let data;
   try {
     data = JSON.parse(text.slice(start, end + 1));
   } catch {
-    throw new Error("Le sommaire renvoyé par le modèle est mal formé. Réessaie ou choisis un autre modèle.");
+    throw new Error(tr("Le sommaire renvoyé par le modèle est mal formé. Réessaie ou choisis un autre modèle.", "The outline returned by the model is malformed. Try again or choose another model."));
   }
   const items = (Array.isArray(data) ? data : data.items || [])
     .map((it) => ({
@@ -341,18 +347,18 @@ function parseOutline(text, count) {
       quote: typeof it.quote === "string" ? it.quote.trim().slice(0, 200) : "",
     }))
     .filter((it) => it.title);
-  if (!items.length) throw new Error("Le modèle a renvoyé un sommaire vide.");
+  if (!items.length) throw new Error(tr("Le modèle a renvoyé un sommaire vide.", "The model returned an empty outline."));
   return items;
 }
 
 app.post("/api/outline", async (req, res) => {
   const { provider, model, messages, mode } = req.body || {};
   const p = PROVIDERS[provider];
-  if (!p) return res.status(400).json({ error: "Fournisseur inconnu" });
-  if (!model) return res.status(400).json({ error: "Aucun modèle choisi" });
-  if (!OUTLINE_MODES[mode]) return res.status(400).json({ error: "Type de sommaire inconnu" });
+  if (!p) return res.status(400).json({ error: tr("Fournisseur inconnu", "Unknown provider") });
+  if (!model) return res.status(400).json({ error: tr("Aucun modèle choisi", "No model selected") });
+  if (!OUTLINE_MODES[mode]) return res.status(400).json({ error: tr("Type de sommaire inconnu", "Unknown outline type") });
   if (!Array.isArray(messages) || !messages.some((m) => m?.role === "user")) {
-    return res.status(400).json({ error: "La conversation est vide." });
+    return res.status(400).json({ error: tr("La conversation est vide.", "The conversation is empty.") });
   }
 
   const controller = new AbortController();
@@ -375,7 +381,7 @@ async function askModel({ p, provider, model, system, user, signal }) {
     if (ADAPTIVE_RE.test(model)) params.thinking = { type: "adaptive" };
     if (EFFORT_RE.test(model)) params.output_config = { effort: "low" }; // tâche simple : réponse rapide
     const final = await getClient("anthropic").messages.stream(params, { signal }).finalMessage();
-    if (final.stop_reason === "refusal") throw new Error("Le modèle a refusé cette demande.");
+    if (final.stop_reason === "refusal") throw new Error(tr("Le modèle a refusé cette demande.", "The model refused this request."));
     return {
       text: final.content.filter((b) => b.type === "text").map((b) => b.text).join(""),
       usage: { input: final.usage.input_tokens, output: final.usage.output_tokens, cached: final.usage.cache_read_input_tokens || 0, cacheWrite: final.usage.cache_creation_input_tokens || 0 },
@@ -452,9 +458,9 @@ function langHint(text) {
 app.post("/api/keypoints", async (req, res) => {
   const { provider, model, question, answer } = req.body || {};
   const p = PROVIDERS[provider];
-  if (!p) return res.status(400).json({ error: "Fournisseur inconnu" });
-  if (!model) return res.status(400).json({ error: "Aucun modèle choisi" });
-  if (typeof answer !== "string" || !answer.trim()) return res.status(400).json({ error: "Réponse vide." });
+  if (!p) return res.status(400).json({ error: tr("Fournisseur inconnu", "Unknown provider") });
+  if (!model) return res.status(400).json({ error: tr("Aucun modèle choisi", "No model selected") });
+  if (typeof answer !== "string" || !answer.trim()) return res.status(400).json({ error: tr("Réponse vide.", "Empty answer.") });
 
   const controller = new AbortController();
   res.on("close", () => { if (!res.writableFinished) controller.abort(); });
@@ -476,7 +482,7 @@ app.post("/api/keypoints", async (req, res) => {
         .filter((it) => it.title)
         .slice(0, 6);
     }
-    if (!items.length) throw new Error("Le modèle n'a pas renvoyé de points clés lisibles. Réessaie ou choisis un autre modèle.");
+    if (!items.length) throw new Error(tr("Le modèle n'a pas renvoyé de points clés lisibles. Réessaie ou choisis un autre modèle.", "The model did not return readable key points. Try again or choose another model."));
     res.json({ items, usage, model });
   } catch (err) {
     sendJsonError(res, err, p, controller);
@@ -518,12 +524,12 @@ async function streamAnthropic({ model, system, history, effort, send, signal })
 
   const final = await stream.finalMessage();
   const fallback = final.content.find((b) => b.type === "fallback");
-  if (fallback) send({ type: "notice", message: `${fallback.from.model} a décliné ; ${fallback.to.model} a pris le relais.` });
+  if (fallback) send({ type: "notice", message: tr(`${fallback.from.model} a décliné ; ${fallback.to.model} a pris le relais.`, `${fallback.from.model} declined; ${fallback.to.model} took over.`) });
   if (final.stop_reason === "refusal") {
-    const why = final.stop_details?.explanation || "Le modèle a refusé de répondre à cette demande.";
-    send({ type: "notice", message: `Refus : ${why}` });
+    const why = final.stop_details?.explanation || tr("Le modèle a refusé de répondre à cette demande.", "The model declined to answer this request.");
+    send({ type: "notice", message: tr(`Refus : ${why}`, `Refusal: ${why}`) });
   } else if (final.stop_reason === "max_tokens") {
-    send({ type: "notice", message: "Réponse tronquée : limite de longueur atteinte." });
+    send({ type: "notice", message: tr("Réponse tronquée : limite de longueur atteinte.", "Answer truncated: length limit reached.") });
   }
   send({
     type: "done",
@@ -557,7 +563,7 @@ async function streamOpenAICompatible({ provider, model, system, history, send, 
     if (choice?.finish_reason) finish = choice.finish_reason;
     if (chunk.usage) usage = chunk.usage;
   }
-  if (finish === "length") send({ type: "notice", message: "Réponse tronquée : limite de longueur atteinte." });
+  if (finish === "length") send({ type: "notice", message: tr("Réponse tronquée : limite de longueur atteinte.", "Answer truncated: length limit reached.") });
   send({
     type: "done",
     model,
@@ -568,31 +574,31 @@ async function streamOpenAICompatible({ provider, model, system, history, send, 
 function describeError(err, p) {
   if (err instanceof Anthropic.AuthenticationError || err instanceof OpenAI.AuthenticationError) {
     return p.envKey
-      ? `Clé API invalide ou manquante pour ${p.label}. Renseigne ${p.envKey} dans le fichier .env puis redémarre le serveur.`
-      : `Authentification refusée par ${p.label}.`;
+      ? tr(`Clé API invalide ou manquante pour ${p.label}. Renseigne ${p.envKey} dans le fichier .env puis redémarre le serveur.`, `Invalid or missing API key for ${p.label}. Set ${p.envKey} in the .env file, then restart the server.`)
+      : tr(`Authentification refusée par ${p.label}.`, `Authentication refused by ${p.label}.`);
   }
   if (err instanceof Anthropic.RateLimitError || err instanceof OpenAI.RateLimitError) {
-    return `Limite de requêtes atteinte chez ${p.label}. Réessaie dans un instant.`;
+    return tr(`Limite de requêtes atteinte chez ${p.label}. Réessaie dans un instant.`, `Rate limit reached at ${p.label}. Try again in a moment.`);
   }
   if (err instanceof Anthropic.NotFoundError || err instanceof OpenAI.NotFoundError) {
-    return `Modèle introuvable chez ${p.label} : ${err.message}`;
+    return tr(`Modèle introuvable chez ${p.label} : ${err.message}`, `Model not found at ${p.label}: ${err.message}`);
   }
   if (err instanceof Anthropic.APIConnectionError || err instanceof OpenAI.APIConnectionError) {
-    return `Impossible de joindre ${p.label}${p.envKey ? "" : " (Ollama est-il lancé ?)"}.`;
+    return tr(`Impossible de joindre ${p.label}${p.envKey ? "" : " (Ollama est-il lancé ?)"}.`, `Could not reach ${p.label}${p.envKey ? "" : " (is Ollama running?)"}.`);
   }
   if (err instanceof Anthropic.APIError || err instanceof OpenAI.APIError) {
-    return `Erreur ${err.status ?? ""} de ${p.label} : ${err.message}`;
+    return tr(`Erreur ${err.status ?? ""} de ${p.label} : ${err.message}`, `${p.label} error ${err.status ?? ""}: ${err.message}`);
   }
   // Sans clé, le SDK Anthropic lève une erreur avant même d'appeler l'API.
   if (p.kind === "anthropic" && /api ?key|auth/i.test(String(err?.message))) {
-    return "Aucune clé Claude trouvée. Renseigne ANTHROPIC_API_KEY dans le fichier .env puis redémarre le serveur.";
+    return tr("Aucune clé Claude trouvée. Renseigne ANTHROPIC_API_KEY dans le fichier .env puis redémarre le serveur.", "No Claude key found. Set ANTHROPIC_API_KEY in the .env file, then restart the server.");
   }
   return err?.message || String(err);
 }
 
 app.listen(PORT, () => {
-  console.log(`LLM Chatbot prêt sur http://localhost:${PORT}`);
+  console.log(`LLM Chatbot ready on http://localhost:${PORT}`);
   for (const [id, p] of Object.entries(PROVIDERS)) {
-    console.log(`  ${isConfigured(id) ? "✓" : "·"} ${p.label}${isConfigured(id) ? "" : ` (${p.envKey} manquante)`}`);
+    console.log(`  ${isConfigured(id) ? "✓" : "·"} ${p.label}${isConfigured(id) ? "" : ` (${p.envKey} missing)`}`);
   }
 });

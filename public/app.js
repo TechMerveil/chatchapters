@@ -1,4 +1,7 @@
 import { openStore } from "./store.js";
+import { t, plural, lang, locale, setLang, translatePage } from "./i18n.js";
+
+translatePage();
 
 // Interface du chatbot : conversations (IndexedDB, voir store.js), choix du modèle, envoi en flux,
 // pièces jointes, dictée, bibliothèque de prompts, coût et temps de réponse.
@@ -31,15 +34,15 @@ const els = {
 
 const STORE_KEY = "llm-chatbot:v1";
 const DEFAULT_PROMPTS = [
-  { title: "Résumer", text: "Résume le texte suivant en 5 points clés, en français :\n\n" },
-  { title: "Corriger un texte", text: "Corrige l'orthographe, la grammaire et la ponctuation du texte suivant, sans changer le style. Liste ensuite les corrections importantes :\n\n" },
-  { title: "Expliquer du code", text: "Explique ce que fait ce code, étape par étape, puis signale les bugs ou les risques éventuels :\n\n" },
+  { title: t("Résumer"), text: t("Résume le texte suivant en 5 points clés, en français :\n\n") },
+  { title: t("Corriger un texte"), text: t("Corrige l'orthographe, la grammaire et la ponctuation du texte suivant, sans changer le style. Liste ensuite les corrections importantes :\n\n") },
+  { title: t("Expliquer du code"), text: t("Explique ce que fait ce code, étape par étape, puis signale les bugs ou les risques éventuels :\n\n") },
 ];
 const store = await openStore({
   legacyKey: STORE_KEY,
   onError: (err) => showBanner(err?.name === "QuotaExceededError"
-    ? "Le stockage du navigateur est plein : supprime d'anciennes conversations (les images prennent beaucoup de place)."
-    : `Échec de l'enregistrement des conversations : ${err?.message || err}`),
+    ? t("Le stockage du navigateur est plein : supprime d'anciennes conversations (les images prennent beaucoup de place).")
+    : t("Échec de l'enregistrement des conversations : {msg}", { msg: err?.message || err })),
 });
 let state = loadState(store.data);
 let providers = [];
@@ -64,7 +67,7 @@ function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toS
 function current() { return state.conversations.find((c) => c.id === state.currentId) || null; }
 
 function newConversation() {
-  const conv = { id: uid(), title: "Nouvelle conversation", system: state.prefs.system || "", messages: [], updatedAt: Date.now() };
+  const conv = { id: uid(), title: t("Nouvelle conversation"), system: state.prefs.system || "", messages: [], updatedAt: Date.now() };
   state.conversations.unshift(conv);
   state.currentId = conv.id;
   save();
@@ -77,7 +80,7 @@ function newConversation() {
 async function initProviders() {
   providers = await fetch("/api/providers").then((r) => r.json());
   els.provider.innerHTML = providers
-    .map((p) => `<option value="${p.id}">${esc(p.label)}${p.configured ? "" : " — clé manquante"}</option>`)
+    .map((p) => `<option value="${p.id}">${esc(p.label)}${p.configured ? "" : t(" — clé manquante")}</option>`)
     .join("");
   const firstConfigured = providers.find((p) => p.configured)?.id || providers[0].id;
   els.provider.value = providers.some((p) => p.id === state.prefs.provider) ? state.prefs.provider : firstConfigured;
@@ -89,7 +92,7 @@ async function onProviderChange(keepModel = false) {
   const p = providers.find((x) => x.id === els.provider.value);
   state.prefs.provider = p.id;
   els.effortField.hidden = !p.supportsEffort;
-  showBanner(p.configured ? "" : `${p.label} n'est pas configuré : ajoute ${p.envKey} dans le fichier .env puis redémarre le serveur.`);
+  showBanner(p.configured ? "" : t("{label} n'est pas configuré : ajoute {envKey} dans le fichier .env puis redémarre le serveur.", { label: p.label, envKey: p.envKey }));
 
   const savedModel = state.prefs.models?.[p.id];
   els.model.value = (keepModel && savedModel) || savedModel || p.defaultModel || "";
@@ -109,7 +112,7 @@ async function onProviderChange(keepModel = false) {
 }
 
 async function loadModels(providerId) {
-  const data = await fetch(`/api/models?provider=${providerId}`).then((r) => r.json()).catch(() => null);
+  const data = await fetch(`/api/models?provider=${providerId}`, { headers: { "X-UI-Lang": lang } }).then((r) => r.json()).catch(() => null);
   const norm = { models: data?.models || [], pricing: data?.pricing || {}, free: Boolean(data?.free) };
   pricingByProvider[providerId] = norm;
   renderStats();
@@ -122,7 +125,7 @@ function updateModelBtn() {
   const model = els.model.value.trim();
   els.modelBtnLabel.innerHTML = model
     ? `${esc(model)} <span class="sub">· ${esc(p?.label || "")}</span>`
-    : "Choisir un modèle";
+    : t("Choisir un modèle");
 }
 
 function setModelPop(open) {
@@ -167,11 +170,14 @@ function costOf(m) {
   };
 }
 
-const usdFmt = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD", maximumSignificantDigits: 2 });
-const intFmt = new Intl.NumberFormat("fr-FR");
-function fmtCost(c) { return c.free ? "gratuit (local)" : c.usd === 0 ? "0 $" : `≈ ${usdFmt.format(c.usd)}`; }
-function fmtSec(ms) { return `${(ms / 1000).toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`; }
-function fmtSize(n) { return n < 1024 ? `${n} o` : n < 1048576 ? `${Math.round(n / 1024)} ko` : `${(n / 1048576).toFixed(1)} Mo`; }
+const usdFmt = new Intl.NumberFormat(locale, { style: "currency", currency: "USD", maximumSignificantDigits: 2 });
+const intFmt = new Intl.NumberFormat(locale);
+function fmtCost(c) { return c.free ? t("gratuit (local)") : c.usd === 0 ? "0 $" : `≈ ${usdFmt.format(c.usd)}`; }
+function fmtSec(ms) { return `${(ms / 1000).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`; }
+function fmtSize(n) {
+  const [b, kb, mb] = lang === "fr" ? ["o", "ko", "Mo"] : ["B", "KB", "MB"];
+  return n < 1024 ? `${n} ${b}` : n < 1048576 ? `${Math.round(n / 1024)} ${kb}` : `${(n / 1048576).toFixed(1)} ${mb}`;
+}
 
 // ---------------------------------------------------------------------------
 // Barre latérale : recherche, épingler, renommer, supprimer
@@ -186,12 +192,12 @@ function renderSidebar() {
 
   els.convList.innerHTML = "";
   if (q && !list.length) {
-    els.convList.innerHTML = `<div class="conv-empty">Aucun résultat</div>`;
+    els.convList.innerHTML = `<div class="conv-empty">${t("Aucun résultat")}</div>`;
     return;
   }
   let section = null;
   for (const c of list) {
-    const s = c.pinned ? "Épinglées" : "Récentes";
+    const s = c.pinned ? t("Épinglées") : t("Récentes");
     if (s !== section) {
       const h = document.createElement("div");
       h.className = "conv-section";
@@ -208,9 +214,9 @@ function convRow(c) {
   row.className = "conv" + (c.id === state.currentId ? " active" : "") + (c.pinned ? " pinned" : "");
   row.innerHTML = `<span class="title"></span>
     <span class="actions">
-      <button class="act pin" title="${c.pinned ? "Désépingler" : "Épingler"}">${c.pinned ? "★" : "☆"}</button>
-      <button class="act ren" title="Renommer">✎</button>
-      <button class="act del" title="Supprimer">✕</button>
+      <button class="act pin" title="${c.pinned ? t("Désépingler") : t("Épingler")}">${c.pinned ? "★" : "☆"}</button>
+      <button class="act ren" title="${t("Renommer")}">✎</button>
+      <button class="act del" title="${t("Supprimer")}">✕</button>
     </span>`;
   const title = row.querySelector(".title");
   title.textContent = c.title;
@@ -234,7 +240,7 @@ function convRow(c) {
   row.querySelector(".del").addEventListener("click", (e) => {
     e.stopPropagation();
     if (abortCtrl && c.id === state.currentId) return;
-    if (!confirm(`Supprimer « ${c.title} » ?`)) return;
+    if (!confirm(t("Supprimer « {title} » ?", { title: c.title }))) return;
     state.conversations = state.conversations.filter((x) => x.id !== c.id);
     if (state.currentId === c.id) state.currentId = state.conversations[0]?.id || null;
     save();
@@ -345,7 +351,7 @@ function messageEl(m, index, isLast) {
   if (m.role === "assistant" && m.thinking) {
     const d = document.createElement("details");
     d.className = "thinking";
-    d.innerHTML = `<summary>Réflexion</summary><div class="body"></div>`;
+    d.innerHTML = `<summary>${t("Réflexion")}</summary><div class="body"></div>`;
     d.querySelector(".body").textContent = m.thinking;
     wrap.appendChild(d);
   }
@@ -355,7 +361,7 @@ function messageEl(m, index, isLast) {
     const q = document.createElement("button");
     q.type = "button";
     q.className = "msg-quote";
-    q.title = "Revoir ce passage dans la réponse";
+    q.title = t("Revoir ce passage dans la réponse");
     q.innerHTML = `<span aria-hidden="true">↳</span><span class="t"></span>`;
     q.querySelector(".t").textContent = m.quote.text.replace(/\s+/g, " ").trim();
     wrap.appendChild(q);
@@ -391,8 +397,8 @@ function messageEl(m, index, isLast) {
     const info = document.createElement("span");
     const parts = [];
     if (m.model) parts.push(esc(m.model));
-    if (m.timing?.first != null) parts.push(`1er mot ${fmtSec(m.timing.first)}`);
-    if (m.timing?.total != null) parts.push(`total ${fmtSec(m.timing.total)}`);
+    if (m.timing?.first != null) parts.push(t("1er mot {s}", { s: fmtSec(m.timing.first) }));
+    if (m.timing?.total != null) parts.push(t("total {s}", { s: fmtSec(m.timing.total) }));
     if (m.usage) parts.push(`${intFmt.format((m.usage.input || 0) + (m.usage.cached || 0) + (m.usage.cacheWrite || 0))} → ${intFmt.format(m.usage.output || 0)} tokens`);
     info.innerHTML = parts.join(" · ");
     meta.appendChild(info);
@@ -405,14 +411,14 @@ function messageEl(m, index, isLast) {
         meta.appendChild(span);
       }
       if (!c || !c.free) {
-        meta.appendChild(button(c ? "prix" : "définir le prix", () => openPriceDialog(m.provider, m.model), "Prix utilisé pour estimer le coût"));
+        meta.appendChild(button(c ? t("prix") : t("définir le prix"), () => openPriceDialog(m.provider, m.model), t("Prix utilisé pour estimer le coût")));
       }
     }
-    if (m.content) meta.appendChild(button("Copier", (b) => copy(m.content, b)));
-    if (isLast) meta.appendChild(button("Régénérer", regenerate));
+    if (m.content) meta.appendChild(button(t("Copier"), (b) => copy(m.content, b)));
+    if (isLast) meta.appendChild(button(t("Régénérer"), regenerate));
   } else {
-    if (m.content) meta.appendChild(button("Copier", (b) => copy(m.content, b)));
-    meta.appendChild(button("Modifier", () => editMessage(wrap, index)));
+    if (m.content) meta.appendChild(button(t("Copier"), (b) => copy(m.content, b)));
+    meta.appendChild(button(t("Modifier"), () => editMessage(wrap, index)));
   }
   wrap.appendChild(meta);
   return wrap;
@@ -442,7 +448,7 @@ async function copy(text, btn) {
     ta.remove();
   }
   const old = btn.textContent;
-  btn.textContent = ok ? "Copié ✓" : "Échec de la copie";
+  btn.textContent = ok ? t("Copié ✓") : t("Échec de la copie");
   setTimeout(() => (btn.textContent = old), 1200);
 }
 
@@ -461,10 +467,10 @@ function editMessage(wrap, index) {
   const later = conv.messages.length - index - 1;
   const note = document.createElement("span");
   note.className = "muted";
-  note.textContent = later ? `Les ${later} message(s) suivant(s) seront remplacés.` : "";
-  const cancel = button("Annuler", () => renderMessages());
+  note.textContent = later ? t("Les {n} message(s) suivant(s) seront remplacés.", { n: later }) : "";
+  const cancel = button(t("Annuler"), () => renderMessages());
   cancel.className = "btn-ghost";
-  const ok = button("Enregistrer et renvoyer", () => {
+  const ok = button(t("Enregistrer et renvoyer"), () => {
     const text = ta.value.trim();
     if (!text && !msg.attachments?.length) return;
     conv.messages = conv.messages.slice(0, index);
@@ -496,9 +502,9 @@ function renderStats() {
     const c = costOf(m);
     if (c) { usd += c.usd; if (!c.free) allFree = false; } else { unknown++; allFree = false; }
   }
-  let txt = `Cette conversation : ${intFmt.format(tokens)} tokens`;
-  if (allFree) txt += " · gratuit (local)";
-  else if (unknown < replies.length) txt += ` · ${fmtCost({ usd })}${unknown ? ` (+ ${unknown} réponse(s) sans prix connu)` : ""}`;
+  let txt = t("Cette conversation : {n} tokens", { n: intFmt.format(tokens) });
+  if (allFree) txt += ` · ${t("gratuit (local)")}`;
+  else if (unknown < replies.length) txt += ` · ${fmtCost({ usd })}${unknown ? t(" (+ {n} réponse(s) sans prix connu)", { n: unknown }) : ""}`;
   els.convStats.textContent = txt;
 }
 
@@ -507,7 +513,7 @@ function renderStats() {
 // ---------------------------------------------------------------------------
 function tocTitle(m) {
   const firstLine = (m.content || "").trim().split("\n").find((l) => l.trim()) || "";
-  const text = firstLine.replace(/[#*_`>]+/g, "").trim() || (m.attachments || []).map((a) => a.name).join(", ") || "(message vide)";
+  const text = firstLine.replace(/[#*_`>]+/g, "").trim() || (m.attachments || []).map((a) => a.name).join(", ") || t("(message vide)");
   return text.length > 90 ? text.slice(0, 88).trimEnd() + "…" : text;
 }
 
@@ -594,7 +600,7 @@ function renderToc() {
   els.toc.hidden = hiddenPref || questions === 0;
   els.tocBtn.classList.toggle("on", !els.toc.hidden);
   els.tocCount.textContent = questions
-    ? `${questions} question${questions > 1 ? "s" : ""}${marks ? ` · ${marks} repère${marks > 1 ? "s" : ""}` : ""}${kps ? ` · ${kps} point${kps > 1 ? "s" : ""} clé${kps > 1 ? "s" : ""}` : ""}`
+    ? `${questions} ${t(plural(questions, "question", "questions"))}${marks ? ` · ${marks} ${t(plural(marks, "repère", "repères"))}` : ""}${kps ? ` · ${kps} ${t(plural(kps, "point clé", "points clés"))}` : ""}`
     : "";
   // Deux onglets : « Questions » (automatique + repères) et « Sommaire IA » (rédigé par le modèle).
   const tab = state.prefs.tocTab === "ai" ? "ai" : "manual";
@@ -614,7 +620,7 @@ function renderToc() {
       // Recherche en cours : nombre de résultats dans cette question et ses réponses.
       if (hits) {
         const n = hits.get(e.index) || 0;
-        if (n) a.insertAdjacentHTML("beforeend", `<span class="hit-badge" title="${n} résultat(s) dans cette partie">${n}</span>`);
+        if (n) a.insertAdjacentHTML("beforeend", `<span class="hit-badge" title="${t("{n} résultat(s) dans cette partie", { n })}">${n}</span>`);
         else a.classList.add("dim");
       }
       // ✦ : demander au modèle les points clés de la réponse à cette question.
@@ -627,7 +633,7 @@ function renderToc() {
         const job = kpJobKey(current().id, answer);
         const has = current().messages[answer].marks?.some((x) => x.ai);
         kp.classList.toggle("busy", kpRunning.has(job) || kpQueue.some((j) => kpJobKey(j.convId, j.index) === job));
-        kp.title = has ? "Recréer les points clés de la réponse (IA)" : "Ajouter les points clés de la réponse (IA)";
+        kp.title = has ? t("Recréer les points clés de la réponse (IA)") : t("Ajouter les points clés de la réponse (IA)");
         kp.innerHTML = `<svg><use href="#i-sparkle"/></svg>`;
         kp.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); enqueueKeypoints(current().id, answer, true); });
         li.appendChild(kp);
@@ -636,16 +642,16 @@ function renderToc() {
       li.className = `toc-mark-item auto lvl${e.level}`;
       a.innerHTML = `<span class="bullet">#</span><span class="txt"></span>`;
       a.querySelector(".txt").textContent = e.title;
-      a.title = `${e.title}\n(titre écrit par le modèle)`;
+      a.title = `${e.title}\n${t("(titre écrit par le modèle)")}`;
     } else {
       li.className = `toc-mark-item lvl${e.level}${e.ai ? " ai" : ""}`;
       a.innerHTML = `<span class="bullet">${e.ai ? "✦" : ""}</span><span class="txt"></span>`;
       a.querySelector(".txt").textContent = e.title;
-      a.title = `${e.title}\n(${e.ai ? "point clé proposé par l'IA · " : ""}double-clic pour renommer)`;
+      a.title = `${e.title}\n(${e.ai ? t("point clé proposé par l'IA · ") : ""}${t("double-clic pour renommer")})`;
       const rm = document.createElement("button");
       rm.type = "button";
       rm.className = "toc-rm";
-      rm.title = "Retirer du sommaire";
+      rm.title = t("Retirer du sommaire");
       rm.textContent = "✕";
       rm.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); removeMark(e.index, e.id); });
       a.appendChild(rm);
@@ -758,7 +764,7 @@ function runFind(scroll = true) {
 
 function showHit(scroll = true) {
   const n = find.hits.length;
-  els.findCount.textContent = !find.query ? "" : n ? `${find.cur + 1} / ${n}` : "Aucun résultat";
+  els.findCount.textContent = !find.query ? "" : n ? `${find.cur + 1} / ${n}` : t("Aucun résultat");
   els.findCount.classList.toggle("none", Boolean(find.query) && !n);
   if (window.CSS?.highlights) {
     if (find.cur >= 0) CSS.highlights.set("find-current", new Highlight(find.hits[find.cur].range));
@@ -833,7 +839,7 @@ document.addEventListener("keydown", (e) => {
 // ---------------------------------------------------------------------------
 // Sommaire IA : le modèle lit toute la conversation et rédige un plan
 // ---------------------------------------------------------------------------
-const OUTLINE_LABELS = { questions: "Guidé par les questions", themes: "Par thèmes" };
+const OUTLINE_LABELS = { questions: t("Guidé par les questions"), themes: t("Par thèmes") };
 let outlineBusy = false;
 
 function renderAiToc() {
@@ -844,14 +850,14 @@ function renderAiToc() {
   if (!ai) {
     const box = document.createElement("div");
     box.className = "ai-empty";
-    box.innerHTML = `<p>Le modèle sélectionné lit toute la conversation et rédige un sommaire.</p>`;
+    box.innerHTML = `<p>${t("Le modèle sélectionné lit toute la conversation et rédige un sommaire.")}</p>`;
     for (const mode of ["questions", "themes"]) {
-      const b = button(mode === "questions" ? "Guidé par les questions" : "Par thèmes, comme un livre", () => generateOutline(mode));
+      const b = button(mode === "questions" ? t("Guidé par les questions") : t("Par thèmes, comme un livre"), () => generateOutline(mode));
       b.className = "btn-ghost";
       b.disabled = outlineBusy;
       box.appendChild(b);
     }
-    if (outlineBusy) box.insertAdjacentHTML("beforeend", `<p class="muted">Création du sommaire…</p>`);
+    if (outlineBusy) box.insertAdjacentHTML("beforeend", `<p class="muted">${t("Création du sommaire…")}</p>`);
     els.tocAi.appendChild(box);
     return;
   }
@@ -859,14 +865,14 @@ function renderAiToc() {
   const head = document.createElement("div");
   head.className = "ai-head";
   head.innerHTML = `<strong></strong><span class="muted"></span>`;
-  head.querySelector("strong").textContent = OUTLINE_LABELS[ai.mode] || "Sommaire";
+  head.querySelector("strong").textContent = OUTLINE_LABELS[ai.mode] || t("Sommaire");
   head.querySelector(".muted").textContent = ai.model;
   els.tocAi.appendChild(head);
 
   if (ai.msgCount !== conv.messages.length) {
     const warn = document.createElement("div");
     warn.className = "ai-stale";
-    warn.textContent = "La conversation a changé depuis ce sommaire.";
+    warn.textContent = t("La conversation a changé depuis ce sommaire.");
     els.tocAi.appendChild(warn);
   }
 
@@ -891,9 +897,9 @@ function renderAiToc() {
 
   const foot = document.createElement("div");
   foot.className = "ai-foot";
-  const again = button(outlineBusy ? "Création…" : "Régénérer", () => generateOutline(ai.mode));
+  const again = button(outlineBusy ? t("Création…") : t("Régénérer"), () => generateOutline(ai.mode));
   const other = ai.mode === "questions" ? "themes" : "questions";
-  const swap = button(other === "themes" ? "Par thèmes" : "Par questions", () => generateOutline(other));
+  const swap = button(other === "themes" ? t("Par thèmes") : t("Par questions"), () => generateOutline(other));
   again.disabled = swap.disabled = outlineBusy;
   foot.append(again, swap);
   els.tocAi.appendChild(foot);
@@ -932,16 +938,16 @@ async function generateOutline(mode) {
   setOutlinePop(false);
   const conv = current();
   if (outlineBusy) return;
-  if (abortCtrl) { showBanner("Attends la fin de la réponse en cours avant de créer le sommaire."); return; }
-  if (!conv?.messages.some((m) => m.role === "user")) { showBanner("Pose d'abord au moins une question : le sommaire résume la conversation."); return; }
+  if (abortCtrl) { showBanner(t("Attends la fin de la réponse en cours avant de créer le sommaire.")); return; }
+  if (!conv?.messages.some((m) => m.role === "user")) { showBanner(t("Pose d'abord au moins une question : le sommaire résume la conversation.")); return; }
   const model = els.model.value.trim();
-  if (!model) { showBanner("Choisis un modèle pour créer le sommaire."); return; }
+  if (!model) { showBanner(t("Choisis un modèle pour créer le sommaire.")); return; }
   const provider = els.provider.value;
 
   outlineBusy = true;
   els.outlineBtn.disabled = true;
   els.outlineBtn.classList.add("busy");
-  els.outlineBtnLabel.textContent = "Création du sommaire…";
+  els.outlineBtnLabel.textContent = t("Création du sommaire…");
   state.prefs.tocTab = "ai";
   state.prefs.tocHidden = false;
   if (isNarrow()) tocOpenNarrow = true;
@@ -956,11 +962,11 @@ async function generateOutline(mode) {
     const indexMap = conv.messages.map((m, i) => (m.content || m.attachments?.length ? i : -1)).filter((i) => i >= 0);
     const res = await fetch("/api/outline", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-UI-Lang": lang },
       body: JSON.stringify({ provider, model, mode, messages }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `Erreur HTTP ${res.status}`);
+    if (!res.ok) throw new Error(data.error || t("Erreur HTTP {status}", { status: res.status }));
     const items = data.items.map((it) => ({ ...it, ref: it.ref == null ? null : indexMap[it.ref] }));
     const usedModel = data.model || model;
     conv.aiToc = {
@@ -970,19 +976,19 @@ async function generateOutline(mode) {
     };
     save();
   } catch (err) {
-    showBanner(`Sommaire IA : ${err.message}`);
+    showBanner(t("Sommaire IA : {msg}", { msg: err.message }));
   } finally {
     outlineBusy = false;
     els.outlineBtn.disabled = false;
     els.outlineBtn.classList.remove("busy");
-    els.outlineBtnLabel.textContent = "Sommaire IA";
+    els.outlineBtnLabel.textContent = t("Sommaire IA");
     renderToc();
     renderStats();
   }
 }
 
 function setOutlinePop(open) {
-  if (open) els.outlineModel.textContent = els.model.value.trim() || "aucun modèle choisi";
+  if (open) els.outlineModel.textContent = els.model.value.trim() || t("aucun modèle choisi");
   els.outlinePop.hidden = !open;
   els.outlineBtn.setAttribute("aria-expanded", String(open));
 }
@@ -1037,7 +1043,7 @@ function wrapQuote(bubble, mk) {
     range.setEnd(node, Math.min(loc.end, end) - start);
     const el = document.createElement("mark");
     el.className = `toc-mark lvl${mk.level}${mk.ai ? " ai" : ""}`;
-    el.title = mk.ai ? `Point clé (IA) : ${mk.text}` : mk.level === 1 ? "Titre du sommaire" : "Sous-titre du sommaire";
+    el.title = mk.ai ? t("Point clé (IA) : {text}", { text: mk.text }) : mk.level === 1 ? t("Titre du sommaire") : t("Sous-titre du sommaire");
     if (first) { el.id = `mark-${mk.id}`; el.dataset.key = `mark-${mk.id}`; first = false; }
     range.surroundContents(el);
   }
@@ -1063,7 +1069,7 @@ function addMark(index, quote, level, customText) {
   if (!m || m.role !== "assistant") return;
   const bubble = els.messages.querySelector(`.msg[data-index="${index}"] .bubble`);
   const loc = bubble && locateQuote(bubble, quote);
-  if (!loc) { showBanner("Impossible de retrouver ce passage dans la réponse : sélectionne un passage plus court."); return; }
+  if (!loc) { showBanner(t("Impossible de retrouver ce passage dans la réponse : sélectionne un passage plus court.")); return; }
   const clean = quote.replace(/\s+/g, " ").trim();
   const text = customText?.trim() ? customText.trim().slice(0, 120) : clean.length > 100 ? clean.slice(0, 98).trimEnd() + "…" : clean;
   m.marks = [...(m.marks || []), { id: uid(), level, quote: clean, text, pos: loc.pos }].sort((a, b) => a.pos - b.pos);
@@ -1084,7 +1090,7 @@ function removeMark(index, id) {
 function renameMark(index, id) {
   const mk = current()?.messages[index]?.marks?.find((x) => x.id === id);
   if (!mk) return;
-  const v = prompt("Titre affiché dans le sommaire :", mk.text);
+  const v = prompt(t("Titre affiché dans le sommaire :"), mk.text);
   if (v == null || !v.trim()) return;
   mk.text = v.trim().slice(0, 120);
   save();
@@ -1124,7 +1130,7 @@ async function runKpQueue() {
   } catch (err) {
     const conv = state.conversations.find((c) => c.id === job.convId);
     const n = conv ? conv.messages.slice(0, job.index).filter((m) => m.role === "user").length : "?";
-    showBanner(`Points clés de la question ${n} : ${err.message}`);
+    showBanner(t("Points clés de la question {n} : {msg}", { n, msg: err.message }));
   } finally {
     kpRunning.delete(key);
     renderToc();
@@ -1141,14 +1147,14 @@ async function fetchKeypoints({ convId, index }) {
   while (q >= 0 && conv.messages[q].role !== "user") q--;
   const provider = els.provider.value;
   const model = els.model.value.trim();
-  if (!model) throw new Error("choisis un modèle.");
+  if (!model) throw new Error(t("choisis un modèle."));
   const res = await fetch("/api/keypoints", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-UI-Lang": lang },
     body: JSON.stringify({ provider, model, question: conv.messages[q]?.content || "", answer: m.content }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Erreur HTTP ${res.status}`);
+  if (!res.ok) throw new Error(data.error || t("Erreur HTTP {status}", { status: res.status }));
   if (conv.messages[index] !== m) return; // la réponse a été régénérée entretemps
 
   // Position de chaque citation dans le texte affiché (rendu hors écran, même calcul que les repères).
@@ -1302,7 +1308,7 @@ function setAskQuote(q) {
   askQuote = q;
   els.quoteBar.hidden = !q;
   els.quoteText.textContent = q ? q.text.replace(/\s+/g, " ") : "";
-  els.input.placeholder = q ? "Pose ta question sur ce passage…" : "Pose ta question…";
+  els.input.placeholder = q ? t("Pose ta question sur ce passage…") : t("Pose ta question…");
 }
 els.quoteClear.addEventListener("click", () => { setAskQuote(null); els.input.focus(); });
 els.quoteBar.addEventListener("click", (e) => { if (!e.target.closest("button") && askQuote) showQuote(askQuote); });
@@ -1330,7 +1336,7 @@ function showQuote(quote) {
     } else flash(b.closest(".msg"));
     return;
   }
-  showBanner("Le passage cité n'est plus dans la conversation.");
+  showBanner(t("Le passage cité n'est plus dans la conversation."));
 }
 els.messages.addEventListener("click", (e) => {
   const q = e.target.closest(".msg-quote");
@@ -1385,12 +1391,12 @@ function scrollToBottom(force = false) {
 function withQuote(content, quote) {
   if (!quote?.text) return content;
   const cited = quote.text.trim().split(/\n/).map((l) => `> ${l}`).join("\n");
-  return `À propos de ce passage de ta réponse :\n${cited}\n\n${content}`;
+  return `${t("À propos de ce passage de ta réponse :")}\n${cited}\n\n${content}`;
 }
 
 async function sendMessage(text, attachments = [], quote = null) {
   const model = els.model.value.trim();
-  if (!model) { showBanner("Choisis ou saisis un nom de modèle."); els.model.focus(); return false; }
+  if (!model) { showBanner(t("Choisis ou saisis un nom de modèle.")); els.model.focus(); return false; }
   rememberModel();
 
   const conv = current() || newConversation();
@@ -1399,7 +1405,7 @@ async function sendMessage(text, attachments = [], quote = null) {
     if (attachments.length) msg.attachments = attachments;
     if (quote) msg.quote = quote;
     conv.messages.push(msg);
-    if (conv.title === "Nouvelle conversation") conv.title = (text || attachments[0]?.name || "Conversation").slice(0, 60);
+    if (conv.title === "Nouvelle conversation" || conv.title === "New conversation") conv.title = (text || attachments[0]?.name || "Conversation").slice(0, 60);
   }
   conv.system = els.system.value;
   conv.updatedAt = Date.now();
@@ -1419,7 +1425,7 @@ async function sendMessage(text, attachments = [], quote = null) {
   node.innerHTML = "";
   const thinkingEl = document.createElement("details");
   thinkingEl.className = "thinking";
-  thinkingEl.innerHTML = `<summary>Réflexion…</summary><div class="body"></div>`;
+  thinkingEl.innerHTML = `<summary>${t("Réflexion…")}</summary><div class="body"></div>`;
   thinkingEl.hidden = true;
   const bubble = document.createElement("div");
   bubble.className = "bubble cursor";
@@ -1441,19 +1447,19 @@ async function sendMessage(text, attachments = [], quote = null) {
   const schedule = () => { if (!raf) raf = requestAnimationFrame(paint); };
   // Chronomètre affiché pendant la génération
   const tick = setInterval(() => {
-    live.textContent = `${model} · ${tFirst == null ? "en attente de la réponse" : "génération"} · ${fmtSec(performance.now() - t0)}`;
+    live.textContent = `${model} · ${tFirst == null ? t("en attente de la réponse") : t("génération")} · ${fmtSec(performance.now() - t0)}`;
   }, 100);
 
   try {
     const res = await fetch("/api/chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-UI-Lang": lang },
       body: JSON.stringify({ provider, model, system: conv.system, effort: els.effort.value, messages: history }),
       signal: abortCtrl.signal,
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || `Erreur HTTP ${res.status}`);
+      throw new Error(err.error || t("Erreur HTTP {status}", { status: res.status }));
     }
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -1478,7 +1484,7 @@ async function sendMessage(text, attachments = [], quote = null) {
       }
     }
   } catch (err) {
-    if (err.name === "AbortError") reply.notice = "Génération arrêtée.";
+    if (err.name === "AbortError") reply.notice = t("Génération arrêtée.");
     else reply.error = err.message || String(err);
   } finally {
     clearInterval(tick);
@@ -1528,15 +1534,15 @@ async function addFiles(files) {
       } else if (f.type.startsWith("text/") || /json|xml|javascript|yaml|csv/.test(f.type) || TEXT_EXT.test(f.name)) {
         const text = await f.text();
         if (text.length > MAX_TEXT_CHARS) {
-          showBanner(`« ${f.name} » est trop long (${intFmt.format(text.length)} caractères, maximum ${intFmt.format(MAX_TEXT_CHARS)}).`);
+          showBanner(t("« {name} » est trop long ({n} caractères, maximum {max}).", { name: f.name, n: intFmt.format(text.length), max: intFmt.format(MAX_TEXT_CHARS) }));
           continue;
         }
         pending.push({ kind: "text", name: f.name, text, size: f.size });
       } else {
-        showBanner(`« ${f.name} » n'est pas pris en charge : seulement les images et les fichiers texte (code, Markdown, CSV, JSON…).`);
+        showBanner(t("« {name} » n'est pas pris en charge : seulement les images et les fichiers texte (code, Markdown, CSV, JSON…).", { name: f.name }));
       }
     } catch (err) {
-      showBanner(`Impossible de lire « ${f.name} » : ${err.message}`);
+      showBanner(t("Impossible de lire « {name} » : {msg}", { name: f.name, msg: err.message }));
     }
   }
   renderPending();
@@ -1587,7 +1593,7 @@ function renderPending() {
     const rm = document.createElement("button");
     rm.type = "button";
     rm.textContent = "✕";
-    rm.title = "Retirer";
+    rm.title = t("Retirer");
     rm.addEventListener("click", () => { pending.splice(i, 1); renderPending(); });
     chip.append(name, rm);
     els.attachBar.appendChild(chip);
@@ -1623,12 +1629,12 @@ const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognizer = null;
 if (!SpeechRec) {
   els.micBtn.disabled = true;
-  els.micBtn.title = "Dictée non disponible dans ce navigateur (utilise Chrome ou Edge)";
+  els.micBtn.title = t("Dictée non disponible dans ce navigateur (utilise Chrome ou Edge)");
 }
 els.micBtn.addEventListener("click", () => {
   if (recognizer) { recognizer.stop(); return; }
   recognizer = new SpeechRec();
-  recognizer.lang = navigator.language || "fr-FR";
+  recognizer.lang = lang === "fr" ? "fr-FR" : navigator.language || "en-US";
   recognizer.interimResults = true;
   recognizer.continuous = true;
   const base = els.input.value.trim();
@@ -1639,8 +1645,8 @@ els.micBtn.addEventListener("click", () => {
     autoGrow();
   };
   recognizer.onerror = (e) => {
-    const msg = { "not-allowed": "accès au micro refusé", "no-speech": "aucune parole détectée", network: "service de reconnaissance injoignable" }[e.error] || e.error;
-    showBanner(`Dictée : ${msg}.`);
+    const msg = { "not-allowed": t("accès au micro refusé"), "no-speech": t("aucune parole détectée"), network: t("service de reconnaissance injoignable") }[e.error] || e.error;
+    showBanner(t("Dictée : {msg}.", { msg }));
   };
   recognizer.onend = () => { recognizer = null; els.micBtn.classList.remove("recording"); els.input.focus(); };
   recognizer.start();
@@ -1655,15 +1661,15 @@ let editingPromptId = null;
 function renderPrompts() {
   els.promptList.innerHTML = "";
   if (!state.prompts.length) {
-    els.promptList.innerHTML = `<p class="muted">Aucun prompt enregistré pour l'instant.</p>`;
+    els.promptList.innerHTML = `<p class="muted">${t("Aucun prompt enregistré pour l'instant.")}</p>`;
     return;
   }
   for (const p of state.prompts) {
     const row = document.createElement("div");
     row.className = "prompt-item";
     row.innerHTML = `<button type="button" class="use"><strong></strong><span></span></button>
-      <button type="button" class="act" data-act="edit" title="Modifier">✎</button>
-      <button type="button" class="act" data-act="del" title="Supprimer">✕</button>`;
+      <button type="button" class="act" data-act="edit" title="${t("Modifier")}">✎</button>
+      <button type="button" class="act" data-act="del" title="${t("Supprimer")}">✕</button>`;
     row.querySelector("strong").textContent = p.title;
     row.querySelector(".use span").textContent = p.text.slice(0, 140);
     row.querySelector(".use").addEventListener("click", () => {
@@ -1678,12 +1684,12 @@ function renderPrompts() {
       editingPromptId = p.id;
       els.promptTitle.value = p.title;
       els.promptText.value = p.text;
-      els.promptFormTitle.textContent = "Modifier le prompt";
+      els.promptFormTitle.textContent = t("Modifier le prompt");
       els.promptCancelEdit.hidden = false;
       els.promptTitle.focus();
     });
     row.querySelector('[data-act="del"]').addEventListener("click", () => {
-      if (!confirm(`Supprimer le prompt « ${p.title} » ?`)) return;
+      if (!confirm(t("Supprimer le prompt « {title} » ?", { title: p.title }))) return;
       state.prompts = state.prompts.filter((x) => x.id !== p.id);
       save();
       renderPrompts();
@@ -1695,7 +1701,7 @@ function renderPrompts() {
 function resetPromptForm() {
   editingPromptId = null;
   els.promptForm.reset();
-  els.promptFormTitle.textContent = "Nouveau prompt";
+  els.promptFormTitle.textContent = t("Nouveau prompt");
   els.promptCancelEdit.hidden = true;
 }
 
@@ -1755,12 +1761,12 @@ for (const btn of document.querySelectorAll("dialog [data-close]")) {
 // ---------------------------------------------------------------------------
 function exportMarkdown() {
   const conv = current();
-  if (!conv || !conv.messages.length) { showBanner("Rien à exporter : la conversation est vide."); return; }
-  const lines = [`# ${conv.title}`, "", `_Exporté le ${new Date().toLocaleString("fr-FR")}_`, ""];
-  if (conv.system?.trim()) lines.push("> **Prompt système :** " + conv.system.trim().replace(/\n/g, "\n> "), "");
+  if (!conv || !conv.messages.length) { showBanner(t("Rien à exporter : la conversation est vide.")); return; }
+  const lines = [`# ${conv.title}`, "", t("_Exporté le {date}_", { date: new Date().toLocaleString(locale) }), ""];
+  if (conv.system?.trim()) lines.push(t("> **Prompt système :** ") + conv.system.trim().replace(/\n/g, "\n> "), "");
   const toc = tocEntries();
   if (toc.length > 1) {
-    lines.push("## Sommaire", "");
+    lines.push(t("## Sommaire"), "");
     for (const e of toc) {
       if (e.type === "q") lines.push(`${e.n}. [${e.title.replace(/[[\]]/g, "")}](#question-${e.n})`);
       else lines.push(`${e.level === 1 ? "   - **" : "      - "}${e.title}${e.level === 1 ? "**" : ""}`);
@@ -1768,7 +1774,7 @@ function exportMarkdown() {
     lines.push("");
   }
   if (conv.aiToc?.items?.length) {
-    lines.push(`## Sommaire IA (${OUTLINE_LABELS[conv.aiToc.mode] || ""}, ${conv.aiToc.model})`, "");
+    lines.push(t("## Sommaire IA ({mode}, {model})", { mode: OUTLINE_LABELS[conv.aiToc.mode] || "", model: conv.aiToc.model }), "");
     let ch = 0, sec = 0;
     for (const it of conv.aiToc.items) {
       if (it.level === 1) { ch++; sec = 0; lines.push(`${ch}. **${it.title}**`); }
@@ -1781,14 +1787,14 @@ function exportMarkdown() {
     if (m.role === "user") {
       qn++;
       lines.push(`<a id="question-${qn}"></a>`, "", `## Question ${qn}`, "");
-      if (m.attachments?.length) lines.push(`_Pièces jointes : ${m.attachments.map((a) => a.name).join(", ")}_`, "");
+      if (m.attachments?.length) lines.push(t("_Pièces jointes : {list}_", { list: m.attachments.map((a) => a.name).join(", ") }), "");
       if (m.quote?.text) lines.push(m.quote.text.trim().split(/\n/).map((l) => `> ${l}`).join("\n"), "");
       lines.push(m.content || "", "");
     } else {
       const extra = [m.model, m.usage && costOf(m) ? fmtCost(costOf(m)) : null].filter(Boolean).join(" · ");
       lines.push(`## Assistant${extra ? ` (${extra})` : ""}`, "");
       if (m.content) lines.push(m.content, "");
-      if (m.error) lines.push(`> Erreur : ${m.error}`, "");
+      if (m.error) lines.push(t("> Erreur : {msg}", { msg: m.error }), "");
     }
   }
   const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
@@ -1899,7 +1905,7 @@ function renderMarkdown(src) {
       while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) body.push(lines[i++]);
       i++;
       html += `<div class="code-block"><div class="code-head"><span class="lang">${esc(fence[1] || "code")}</span>`
-        + `<button type="button" class="code-copy">Copier</button></div>`
+        + `<button type="button" class="code-copy">${t("Copier")}</button></div>`
         + `<pre><code>${highlightCode(body.join("\n"), fence[1].toLowerCase())}</code></pre></div>`;
       continue;
     }
@@ -2069,4 +2075,8 @@ els.system.addEventListener("input", () => {
 });
 
 renderAll();
-initProviders().catch((err) => showBanner(`Impossible de contacter le serveur : ${err.message}`));
+initProviders().catch((err) => showBanner(t("Impossible de contacter le serveur : {msg}", { msg: err.message })));
+
+// Bouton de langue (EN / FR), en bas de la barre latérale.
+$("langBtn").textContent = lang === "fr" ? "EN" : "FR";
+$("langBtn").addEventListener("click", () => setLang(lang === "fr" ? "en" : "fr"));
