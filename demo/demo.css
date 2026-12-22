@@ -1,0 +1,19 @@
+/* Bandeau « Démo » de la version en ligne (GitHub Pages). */
+.demo-ribbon {
+  position: fixed;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  z-index: 50;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  color: #3730a3;
+  font-size: 12px;
+  line-height: 1.6;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+.demo-ribbon:hover { background: #e0e7ff; }

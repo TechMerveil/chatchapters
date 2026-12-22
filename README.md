@@ -1,90 +1,83 @@
-# LLM Chatbot
+# LLM Chatbot: a table of contents for long AI conversations
 
-Interface web pour dialoguer avec plusieurs LLM via leurs API, avec réponses en streaming.
+**Long conversations with an AI are hard to re-read.** After twenty questions, the answer you need is somewhere in a wall of text, and today's chatbots give you nothing but a scrollbar to find it.
 
-**Fournisseurs :** Claude (Anthropic), OpenAI, Mistral, OpenRouter, Groq et Ollama (local).
+This project is an open, working proposal for that problem: a multi-provider chat interface (Claude, OpenAI, Mistral, OpenRouter, Groq, Ollama) where **every conversation gets a table of contents**, built automatically and refined by you or by the model.
 
-## Fonctionnalités
+**[▶ Try the live demo](https://techmerveil.github.io/llm-chatbot/)** (no API key, nothing to install) · [Version française](README.fr.md)
 
-- Choix du fournisseur et du modèle (liste chargée en direct depuis l'API du fournisseur)
-- Réponses affichées au fil de l'eau, bouton **Arrêter**
-- Plusieurs conversations, enregistrées dans le navigateur (IndexedDB, avec retour à localStorage si besoin ; les anciennes données sont copiées automatiquement)
-- Prompt système par conversation (bouton ⚙)
-- Rendu Markdown (code, listes, tableaux…), boutons **Copier** et **Régénérer**
-- Claude : pensée adaptative (résumé de la réflexion affiché), réglage de l'**effort**, cache de prompt automatique, repli automatique en cas de refus
-- On peut changer de modèle en cours de conversation : l'historique (texte) est envoyé au nouveau modèle
-- Les clés API restent côté serveur (fichier `.env`), jamais dans le navigateur
-- **Table des matières automatique** (bouton ≣) : chaque question devient une entrée cliquable du sommaire, qui se met à jour à chaque message et surligne la question en cours de lecture
-- **Sommaire IA** (bouton « Sommaire IA » en bas du chat) : le modèle sélectionné lit toute la conversation et rédige un sommaire, au choix **guidé par les questions** (un titre par question + points clés de la réponse) ou **par thèmes** comme la table des matières d'un livre (chapitres et sections). Il s'affiche dans l'onglet « Par l'IA » du panneau ; un clic fait défiler jusqu'au passage concerné
-- **Titres auto** : les titres que le modèle écrit dans ses réponses (`##`, `###`…) apparaissent dans le sommaire sous la question (bouton « # Titres auto » pour les masquer)
-- **Recherche dans la conversation** (loupe en haut ou Ctrl+F) : insensible aux majuscules et aux accents, résultats surlignés, navigation avec Entrée / Maj+Entrée ; le sommaire indique le nombre de résultats par question et estompe les autres
-- **Blocs de code** : coloration syntaxique (Python, JavaScript, SQL, HTML, JSON…) et bouton **Copier** sur chaque bloc
-- **Repères dans le sommaire** : sélectionne un passage d'une réponse, puis « + Titre » ou « + Sous-titre » ; il est surligné dans la réponse et ajouté sous la question correspondante (double-clic pour renommer, ✕ pour retirer). **« ✎ Nommer… »** permet d'écrire soi-même le titre affiché dans le sommaire (Entrée = titre)
-- **Demander sur un passage** : sélectionne un passage d'une réponse, puis « ❝ Demander » ; le passage s'affiche en citation au-dessus de la zone de saisie et part avec ta question. La citation reste au-dessus du message : un clic ramène au passage surligné
-- **Points clés IA (sommaire mixte)** : sous chaque question, le modèle ajoute 2 à 5 points clés de sa réponse (✦), ancrés sur la phrase concernée et soulignés dans le texte ; un clic y ramène directement. Bouton ✦ à droite d'une question pour la traiter seule, ou « ✦ Points clés auto » pour le faire après chaque réponse (un petit appel au modèle par réponse, compté dans le coût). Les points clés qui répètent un titre `##` déjà présent sont masqués
-- **Mobile et petits écrans** : barre latérale et sommaire en panneaux par-dessus la conversation (fond assombri, bouton ✕) ; un clic dans le sommaire referme le panneau et amène au passage ; sélection tactile prise en charge pour les repères
-- **Modifier** une question déjà envoyée : la suite de la conversation est régénérée
-- Conversations : **recherche** (titres et contenu), **épingler** ☆, **renommer** ✎ (ou double-clic)
-- **Export Markdown** de la conversation (bouton ⤓), avec sommaire
-- **Bibliothèque de prompts** (bouton 📚) : enregistrer, modifier, insérer des prompts réutilisables
-- **Pièces jointes** (bouton 📎, glisser-déposer ou coller) : images (modèles avec vision) et fichiers texte/code
-- **Dictée vocale** (bouton 🎤, Chrome et Edge)
-- **Temps de réponse** (avant le 1er mot et total) et **coût estimé** par réponse et par conversation. Prix connus pour Claude et OpenRouter, Ollama gratuit ; pour les autres, clic sur « définir le prix »
+![Demo: jumping through a long conversation from its table of contents, then asking about a selected passage](media/demo.gif)
 
-## Installation
+> The interface is in French for now; the ideas are language-independent, and the AI features answer in the language of the conversation.
 
-Prérequis : Node.js 22 ou plus.
+## What it adds to a chat interface
 
-```powershell
-npm install
-copy .env.example .env
-```
-
-Ouvre `.env` et colle les clés des fournisseurs que tu veux utiliser. Pour Ollama, aucune clé : il suffit que Ollama tourne sur ta machine.
-
-## Lancement
-
-Le plus simple : double-clique sur `start.bat`. Il installe les dépendances et crée `.env` si besoin, lance le serveur et ouvre le navigateur.
-
-Ou en ligne de commande :
-
-```powershell
-npm start
-```
-
-Puis ouvre http://localhost:3210
-
-`npm run dev` relance le serveur automatiquement à chaque modification du code.
-
-## Structure
-
-```
-server.js          Serveur Express : relaie les requêtes vers les API (streaming NDJSON)
-public/index.html  Page
-public/style.css   Styles (thème sombre)
-public/app.js      Logique de l'interface
-.env               Tes clés API (non versionné)
-```
-
-## Ajouter un fournisseur
-
-Tout fournisseur compatible avec l'API OpenAI (`/v1/chat/completions`) s'ajoute en une entrée dans l'objet `PROVIDERS` de `server.js` :
-
-```js
-deepseek: {
-  label: "DeepSeek",
-  kind: "openai",
-  envKey: "DEEPSEEK_API_KEY",
-  baseURL: "https://api.deepseek.com/v1",
-  defaultModel: "",
-  suggestedModels: [],
-},
-```
-
-## API du serveur
-
-| Route | Rôle |
+| | |
 |---|---|
-| `GET /api/providers` | Fournisseurs et état de configuration |
-| `GET /api/models?provider=…` | Modèles disponibles chez ce fournisseur |
-| `POST /api/chat` | `{ provider, model, system, effort, messages }` → flux NDJSON d'événements `text`, `thinking`, `notice`, `error`, `done` |
+| **Automatic table of contents** | Every question becomes a clickable entry. The headings the model writes (`##`) appear under it. The entry you are reading is highlighted as you scroll. |
+| **AI outline** | One click and the model outlines the whole conversation, either **by questions** or **by themes**, like the contents page of a book. Each entry jumps to the exact passage. |
+| **AI key points** | Under each question, 2–5 key points of the answer, anchored on the sentence they come from and underlined in the text. |
+| **Your own landmarks** | Select a passage in an answer → **+ Titre** (title), **+ Sous-titre** (subtitle) or **Nommer…** (name it): it is highlighted and added to the table of contents. |
+| **Ask about a passage** | Select a passage → **❝ Demander** (ask): it is quoted above your question, and the quote stays clickable to jump back to it. |
+| **Search inside the conversation** | Ctrl+F, accent- and case-insensitive; the table of contents shows how many hits each question has. |
+
+![Overview: conversation in the middle, AI outline by themes on the right](media/hero.png)
+
+<table>
+<tr>
+<td width="50%"><img src="media/selection.png" alt="Selecting a passage shows Demander, Titre, Sous-titre and Nommer"></td>
+<td width="50%"><img src="media/ask.png" alt="The selected passage is quoted above the question"></td>
+</tr>
+<tr>
+<td>Select a passage: ask about it, or turn it into a landmark.</td>
+<td>The passage is quoted with the question.</td>
+</tr>
+</table>
+
+<p align="center"><img src="media/mobile-toc.png" alt="Mobile: the table of contents opens as a panel" width="280"></p>
+
+## Also a complete chat client
+
+- Streaming answers from **Claude, OpenAI, Mistral, OpenRouter, Groq and Ollama** (local models, free). Switch model mid-conversation.
+- Claude: adaptive thinking (summary shown), effort setting, prompt caching.
+- Attachments (images and text/code files), voice dictation, prompt library, Markdown export with its table of contents.
+- Response time and **estimated cost** per answer and per conversation.
+- Conversations stay in your browser (IndexedDB). **API keys stay on your machine**, in the local server's `.env`, never in the page.
+
+## Run it locally
+
+Requires Node.js 22+.
+
+```bash
+git clone https://github.com/TechMerveil/llm-chatbot.git
+cd llm-chatbot
+npm install
+cp .env.example .env     # then paste the keys of the providers you use
+npm start                # http://localhost:3210
+```
+
+On Windows, double-click `start.bat`: it installs, creates `.env` and opens the browser.
+No key at all? Install [Ollama](https://ollama.com), pull a model (`ollama pull qwen2.5:7b`) and pick "Ollama" in the app.
+
+## How it is built
+
+No framework, no build step: an Express server that relays requests to the providers, and a vanilla JS page.
+
+```
+server.js          Express server: providers, streaming (NDJSON), AI outline and key points
+public/            The interface (index.html, style.css, app.js, store.js for IndexedDB)
+demo/              Demo mode: canned answers and sample conversations, no server
+scripts/           build-demo.mjs builds the static demo into docs/ (GitHub Pages)
+```
+
+The live demo is the same interface with a small script (`demo/demo.js`) that answers the `/api/...` calls with pre-recorded content, so it runs on GitHub Pages without any key. Rebuild it with `npm run build:demo`.
+
+Any OpenAI-compatible provider can be added with one entry in `PROVIDERS` in `server.js`.
+
+## Why share it
+
+Chatbots have become the place where people learn, plan and think through long problems, but their interface is still a single scrolling column. This project shows a few concrete, tested ideas for navigating long conversations. Feedback, issues and forks are welcome, and if you build chat products, feel free to take whatever is useful.
+
+## License
+
+[MIT](LICENSE)

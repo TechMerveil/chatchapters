@@ -6,11 +6,13 @@
   "description": "Chatbot web pour dialoguer avec plusieurs LLM via API (Claude, OpenAI, Mistral, OpenRouter, Groq, Ollama)",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "build:demo": "node scripts/build-demo.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
     "express": "^5.3.0",
     "openai": "^7.80.0"
-  }
+  },
+  "license": "MIT"
 }
