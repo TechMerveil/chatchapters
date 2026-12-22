@@ -6,9 +6,11 @@ Tu as demandé quelque chose d'important au début d'une longue discussion. Quar
 
 Tous les chatbots ont ce problème, parce qu'ils affichent tous une conversation comme une seule longue colonne. Ce projet propose une solution simple : **donner un sommaire à chaque conversation**, créé automatiquement, enrichi par le modèle et modifiable par toi.
 
-C'est d'abord une **contribution** : des idées d'interface que les équipes de ChatGPT, Claude, Gemini, Grok, Le Chat, l'application Ollama, opencode et des autres outils de chat sont libres de reprendre et d'adapter. C'est aussi un client de chat complet, à installer chez soi, avec des modèles locaux.
+C'est d'abord une **contribution** : des idées d'interface que les équipes de ChatGPT, Claude, Gemini, Grok, Le Chat, l'application Ollama, opencode et des autres outils de chat sont libres de reprendre et d'adapter. C'est aussi un client de chat complet, à installer chez soi, avec des modèles locaux ou tes propres clés API.
 
 **[▶ Essayer la démo en ligne](https://techmerveil.github.io/chatchapters/)** (sans clé API, rien à installer) · [English](README.md)
+
+> 🖥️ **Utilisable dès maintenant chez toi.** ChatChapters est aussi une application de chat complète qui tourne sur ton ordinateur : avec des **modèles locaux via [Ollama](https://ollama.com)** (gratuit, privé, sans compte ni clé), ou avec des **modèles en ligne grâce à ta propre clé API** (Claude, OpenAI, Mistral, OpenRouter, Groq). Tu peux mélanger les deux et changer de modèle en pleine conversation. [Comment l'installer ↓](#installation)
 
 > 🌟 **Tu aimerais avoir ça dans le chatbot que tu utilises tous les jours ?** Donne une étoile au dépôt. Chaque étoile rend l'idée plus visible et l'aide à arriver jusqu'aux équipes qui peuvent l'intégrer à leurs produits.
 
@@ -49,7 +51,7 @@ Les retours des personnes qui construisent ces produits sont ce qui peut le plus
 
 Ce projet a un seul but : que les chatbots utilisés chaque jour cessent de rendre les longues conversations difficiles à parcourir. Un petit dépôt n'y arrive que si on le voit. Si tu veux un sommaire dans ton propre chatbot, **[donne une étoile au dépôt](https://github.com/TechMerveil/chatchapters)** et partage la [démo en ligne](https://techmerveil.github.io/chatchapters/) : chaque étoile et chaque partage augmentent ses chances d'arriver jusqu'aux équipes qui décident.
 
-## Pour les amateurs d'IA locale
+## L'utiliser chez soi : modèles locaux ou clés API
 
 Le projet est aussi un client de chat complet qui tourne sur ta machine, avec **Ollama** (local et gratuit) ou Claude (Anthropic), OpenAI, Mistral, OpenRouter et Groq. Les conversations restent dans ton navigateur et les clés API sur ta machine. Interface en **anglais et en français** (bouton en bas de la barre latérale).
 

@@ -6,9 +6,11 @@ You asked something important at the start of a long chat. Forty messages later 
 
 Every chatbot has this problem, because every chatbot shows a conversation as one long scrolling column. This project proposes a simple fix: **give every conversation a table of contents**, built automatically, refined by the model, and editable by you.
 
-It is meant as a **contribution**: a set of interface ideas that the teams building ChatGPT, Claude, Gemini, Grok, Le Chat, the Ollama app, opencode and other chat tools are free to take and adapt. It is also a complete chat client you can run yourself, with local models.
+It is meant as a **contribution**: a set of interface ideas that the teams building ChatGPT, Claude, Gemini, Grok, Le Chat, the Ollama app, opencode and other chat tools are free to take and adapt. It is also a complete chat client you can run yourself, with local models or your own API keys.
 
 **[▶ Try the live demo](https://techmerveil.github.io/chatchapters/)** (no API key, nothing to install) · [Version française](README.fr.md)
+
+> 🖥️ **Use it yourself, today.** ChatChapters is also a full chat app that runs on your computer: with **local models through [Ollama](https://ollama.com)** (free, private, no account, no key), or with **cloud models using your own API key** (Claude, OpenAI, Mistral, OpenRouter, Groq). You can mix both and switch model mid-conversation. [How to run it ↓](#run-it)
 
 > 🌟 **Want this in the chatbot you use every day?** Star the repository. Every star makes the idea more visible, and helps it reach the teams who can build it into their products.
 
@@ -64,7 +66,7 @@ Feedback from people who build these products is the most useful thing this repo
 
 This project has one goal: that the chatbots people use every day stop making long conversations hard to navigate. A small repository only gets there if people see it. If you would like a table of contents in your own chatbot, **[star the repository](https://github.com/TechMerveil/chatchapters)** and share the [live demo](https://techmerveil.github.io/chatchapters/): each star and each share makes it more likely to reach the teams who decide.
 
-## For local AI users
+## Use it yourself: local models or API keys
 
 It is also a complete chat client that runs on your own machine:
 
