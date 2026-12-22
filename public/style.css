@@ -498,3 +498,24 @@ mark.toc-mark.ai.flash { animation: aiflash 1.6s ease-out; }
 .toc-head > span:first-child { margin-right: 8px; }
 .toc-opts { flex-wrap: wrap; }
 .toc-opts .toc-opt { flex: 1 1 auto; min-width: 0; padding: 4px 6px; }
+/* ======================= Demander sur un passage ======================= */
+.sel-toolbar .sel-ask { font-weight: 600; }
+.sel-toolbar .sel-sep { width: 1px; align-self: stretch; margin: 4px 2px; background: #ffffff33; }
+.quote-bar {
+  display: flex; align-items: flex-start; gap: 8px; margin: 4px 4px 2px; padding: 8px 10px;
+  background: var(--side); border-radius: 12px; font-size: 13px; color: var(--muted); cursor: pointer;
+}
+.quote-bar[hidden] { display: none; }
+.quote-bar .quote-ico { color: var(--faint); }
+.quote-bar .quote-text {
+  flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.quote-bar button { border: 0; background: none; color: var(--muted); padding: 0 4px; line-height: 1.2; }
+.quote-bar button:hover { color: var(--danger); }
+.msg.user .msg-quote {
+  display: flex; gap: 6px; align-self: flex-end; max-width: min(70%, 560px); margin-bottom: 4px; padding: 4px 2px;
+  border: 0; background: none; color: var(--muted); font-size: 13px; text-align: left; cursor: pointer;
+}
+.msg.user .msg-quote .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.msg.user .msg-quote:hover { color: var(--text); }
+::highlight(ask-quote) { background-color: #bfdbfe; }

@@ -5,6 +5,7 @@ const $ = (id) => document.getElementById(id);
 const els = {
   kpAutoBtn: $("kpAutoBtn"),
   selTitle: $("selTitle"),
+  quoteBar: $("quoteBar"), quoteText: $("quoteText"), quoteClear: $("quoteClear"),
   backdrop: $("backdrop"),
   tocClose: $("tocClose"),
   sidebar: $("sidebar"), convList: $("convList"), newChat: $("newChat"), toggleSidebar: $("toggleSidebar"), search: $("search"),
@@ -36,6 +37,7 @@ let state = loadState();
 let providers = [];
 let abortCtrl = null;
 let pending = []; // pièces jointes du message en cours de rédaction
+let askQuote = null; // passage cité par « Demander » : { text, from }
 const pricingByProvider = {}; // { provider: { pricing: {model: {input, output, cacheRead?}}, free } }
 
 // ---------------------------------------------------------------------------
@@ -349,6 +351,15 @@ function messageEl(m, index, isLast) {
   }
 
   if (m.role === "user" && m.attachments?.length) wrap.appendChild(attachmentsEl(m.attachments));
+  if (m.role === "user" && m.quote?.text) {
+    const q = document.createElement("button");
+    q.type = "button";
+    q.className = "msg-quote";
+    q.title = "Revoir ce passage dans la réponse";
+    q.innerHTML = `<span aria-hidden="true">↳</span><span class="t"></span>`;
+    q.querySelector(".t").textContent = m.quote.text.replace(/\s+/g, " ").trim();
+    wrap.appendChild(q);
+  }
 
   const bubble = document.createElement("div");
   bubble.className = "bubble";
@@ -1212,7 +1223,7 @@ function onSelectionEnd() {
   if (abortCtrl && index === conv.messages.length - 1) return hideSelToolbar(); // réponse en cours
   const quote = sel.toString();
   if (!quote.trim()) return hideSelToolbar();
-  selInfo = { index, quote };
+  selInfo = { index, quote, range: range.cloneRange() };
   const r = range.getBoundingClientRect();
   els.selToolbar.hidden = false;
   const w = els.selToolbar.offsetWidth;
@@ -1254,6 +1265,16 @@ els.selToolbar.addEventListener("click", (e) => {
     return;
   }
   if (btn.dataset.act === "cancel") { hideSelToolbar(); return; }
+  if (btn.dataset.act === "ask") {
+    // « Demander » : le passage part en citation au-dessus de la zone de saisie.
+    const { index, range } = selInfo;
+    const quote = wholeWords(range);
+    window.getSelection().removeAllRanges();
+    hideSelToolbar();
+    setAskQuote({ text: quote.trim(), from: index, conv: current()?.id });
+    els.input.focus();
+    return;
+  }
   if (!btn.dataset.level) return;
   const { index, quote, naming } = selInfo;
   const custom = naming ? els.selTitle.value : "";
@@ -1266,6 +1287,58 @@ els.selTitle.addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); els.selToolbar.querySelector(".sel-form button[data-level]").click(); }
   else if (e.key === "Escape") hideSelToolbar();
 });
+// Étend la sélection aux mots entiers : « rer. Par exemple » devient « gérer. Par exemple ».
+function wholeWords(range) {
+  const r = range.cloneRange();
+  const isWord = (c) => !!c && /[\p{L}\p{N}'’-]/u.test(c);
+  const sc = r.startContainer;
+  if (sc.nodeType === 3) { let o = r.startOffset; while (o > 0 && isWord(sc.data[o - 1]) && isWord(sc.data[o])) o--; r.setStart(sc, o); }
+  const ec = r.endContainer;
+  if (ec.nodeType === 3) { let o = r.endOffset; while (o < ec.data.length && isWord(ec.data[o]) && isWord(ec.data[o - 1])) o++; r.setEnd(ec, o); }
+  return r.toString().trim();
+}
+
+function setAskQuote(q) {
+  askQuote = q;
+  els.quoteBar.hidden = !q;
+  els.quoteText.textContent = q ? q.text.replace(/\s+/g, " ") : "";
+  els.input.placeholder = q ? "Pose ta question sur ce passage…" : "Pose ta question…";
+}
+els.quoteClear.addEventListener("click", () => { setAskQuote(null); els.input.focus(); });
+els.quoteBar.addEventListener("click", (e) => { if (!e.target.closest("button") && askQuote) showQuote(askQuote); });
+
+// Retrouve le passage cité dans la réponse (même si la conversation a été réorganisée)
+// et le surligne un instant.
+function showQuote(quote) {
+  const bubbles = [...els.messages.querySelectorAll(".msg.assistant .bubble")];
+  const first = bubbles.find((b) => Number(b.closest(".msg").dataset.index) === quote.from);
+  const order = first ? [first, ...bubbles.filter((b) => b !== first)] : bubbles;
+  for (const b of order) {
+    const loc = locateQuote(b, quote.text);
+    if (!loc) continue;
+    const startNode = loc.nodes.findLast((n) => n.start <= loc.start);
+    const endNode = loc.nodes.findLast((n) => n.start < loc.end);
+    const range = document.createRange();
+    range.setStart(startNode.node, loc.start - startNode.start);
+    range.setEnd(endNode.node, loc.end - endNode.start);
+    const target = range.startContainer.parentElement;
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (window.CSS?.highlights && window.Highlight) {
+      CSS.highlights.set("ask-quote", new Highlight(range));
+      clearTimeout(showQuote.t);
+      showQuote.t = setTimeout(() => CSS.highlights.delete("ask-quote"), 2200);
+    } else flash(b.closest(".msg"));
+    return;
+  }
+  showBanner("Le passage cité n'est plus dans la conversation.");
+}
+els.messages.addEventListener("click", (e) => {
+  const q = e.target.closest(".msg-quote");
+  if (!q) return;
+  const m = current()?.messages[Number(q.closest(".msg").dataset.index)];
+  if (m?.quote) showQuote(m.quote);
+});
+
 let tocRaf = 0;
 els.messages.addEventListener("scroll", () => {
   if (!tocRaf) tocRaf = requestAnimationFrame(() => { tocRaf = 0; updateTocActive(); });
@@ -1285,6 +1358,7 @@ els.tocBtn.addEventListener("click", () => {
 });
 
 function renderAll() {
+  if (askQuote && askQuote.conv !== current()?.id) setAskQuote(null); // citation d'une autre conversation
   renderSidebar();
   renderMessages();
   if (!els.findBar.hidden) {
@@ -1307,7 +1381,14 @@ function scrollToBottom(force = false) {
 // ---------------------------------------------------------------------------
 // Envoi
 // ---------------------------------------------------------------------------
-async function sendMessage(text, attachments = []) {
+// Le passage cité est envoyé au modèle en citation Markdown, avant la question.
+function withQuote(content, quote) {
+  if (!quote?.text) return content;
+  const cited = quote.text.trim().split(/\n/).map((l) => `> ${l}`).join("\n");
+  return `À propos de ce passage de ta réponse :\n${cited}\n\n${content}`;
+}
+
+async function sendMessage(text, attachments = [], quote = null) {
   const model = els.model.value.trim();
   if (!model) { showBanner("Choisis ou saisis un nom de modèle."); els.model.focus(); return false; }
   rememberModel();
@@ -1316,6 +1397,7 @@ async function sendMessage(text, attachments = []) {
   if (text != null) {
     const msg = { role: "user", content: text };
     if (attachments.length) msg.attachments = attachments;
+    if (quote) msg.quote = quote;
     conv.messages.push(msg);
     if (conv.title === "Nouvelle conversation") conv.title = (text || attachments[0]?.name || "Conversation").slice(0, 60);
   }
@@ -1324,7 +1406,7 @@ async function sendMessage(text, attachments = []) {
   // Les messages en erreur ne sont pas renvoyés au modèle.
   const history = conv.messages
     .filter((m) => !m.error || m.content)
-    .map(({ role, content, attachments: att }) => ({ role, content, attachments: att }));
+    .map(({ role, content, attachments: att, quote }) => ({ role, content: withQuote(content, quote), attachments: att }));
 
   const provider = els.provider.value;
   const reply = { role: "assistant", content: "", thinking: "", model, provider };
@@ -1700,6 +1782,7 @@ function exportMarkdown() {
       qn++;
       lines.push(`<a id="question-${qn}"></a>`, "", `## Question ${qn}`, "");
       if (m.attachments?.length) lines.push(`_Pièces jointes : ${m.attachments.map((a) => a.name).join(", ")}_`, "");
+      if (m.quote?.text) lines.push(m.quote.text.trim().split(/\n/).map((l) => `> ${l}`).join("\n"), "");
       lines.push(m.content || "", "");
     } else {
       const extra = [m.model, m.usage && costOf(m) ? fmtCost(costOf(m)) : null].filter(Boolean).join(" · ");
@@ -1887,12 +1970,15 @@ els.composer.addEventListener("submit", async (e) => {
   if ((!text && !pending.length) || abortCtrl) return;
   if (recognizer) recognizer.stop();
   const attachments = pending;
+  const quote = askQuote && { text: askQuote.text, from: askQuote.from };
+  const quoteState = askQuote;
   els.input.value = "";
   pending = [];
+  setAskQuote(null);
   renderPending();
   autoGrow();
-  const sent = await sendMessage(text, attachments);
-  if (sent === false) { els.input.value = text; pending = attachments; renderPending(); autoGrow(); }
+  const sent = await sendMessage(text, attachments, quote);
+  if (sent === false) { els.input.value = text; pending = attachments; setAskQuote(quoteState); renderPending(); autoGrow(); }
 });
 els.input.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {

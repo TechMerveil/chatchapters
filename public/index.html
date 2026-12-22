@@ -134,6 +134,11 @@
 
       <form class="composer" id="composer">
         <div class="composer-box">
+          <div class="quote-bar" id="quoteBar" hidden>
+            <span class="quote-ico" aria-hidden="true">↳</span>
+            <span class="quote-text" id="quoteText"></span>
+            <button type="button" id="quoteClear" title="Retirer la citation" aria-label="Retirer la citation">✕</button>
+          </div>
           <div class="attachments-bar" id="attachBar" hidden></div>
           <div class="composer-row">
             <button type="button" class="round-btn" id="attachBtn" title="Joindre des images ou des fichiers texte" aria-label="Joindre"><svg><use href="#i-plus"/></svg></button>
@@ -168,6 +173,8 @@
 
       <div class="sel-toolbar" id="selToolbar" role="toolbar" aria-label="Ajouter au sommaire" hidden>
         <div class="sel-main">
+          <button type="button" data-act="ask" class="sel-ask" title="Poser une question sur ce passage">❝ Demander</button>
+          <span class="sel-sep" aria-hidden="true"></span>
           <span class="sel-label"><svg><use href="#i-list"/></svg>Sommaire</span>
           <button type="button" data-level="1">+ Titre</button>
           <button type="button" data-level="2">+ Sous-titre</button>
