@@ -50,7 +50,9 @@ Ouvre `.env` et colle les clés des fournisseurs que tu veux utiliser. Pour Olla
 
 ## Lancement
 
-Le plus simple : double-clique sur `start.bat`. Il installe les dépendances et crée `.env` si besoin, lance le serveur et ouvre le navigateur.
+Le plus simple : double-clique sur `start.bat` (Windows) ou sur `start.command` (Mac). Il installe les dépendances et crée `.env` si besoin, lance le serveur et ouvre le navigateur.
+
+Sur Mac, la première fois, macOS peut bloquer un script téléchargé : clic droit sur `start.command` → **Ouvrir**. S'il a perdu ses droits d'exécution (téléchargement en ZIP), lance une fois `chmod +x start.command` dans le Terminal.
 
 Ou en ligne de commande :
 

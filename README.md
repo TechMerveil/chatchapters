@@ -56,7 +56,7 @@ cp .env.example .env     # then paste the keys of the providers you use
 npm start                # http://localhost:3210
 ```
 
-On Windows, double-click `start.bat`: it installs, creates `.env` and opens the browser.
+On Windows, double-click `start.bat`; on Mac, double-click `start.command`. Both install the dependencies, create `.env` and open the browser. (On Mac, the first time, macOS may block a downloaded script: right-click `start.command` → **Open**, or run `chmod +x start.command` if it lost its permissions.)
 No key at all? Install [Ollama](https://ollama.com), pull a model (`ollama pull qwen2.5:7b`) and pick "Ollama" in the app.
 
 ## How it is built
