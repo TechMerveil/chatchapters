@@ -19,13 +19,19 @@
   // localStorage vers IndexedDB au démarrage, comme pour une ancienne installation.
   // ---------------------------------------------------------------------------
   try {
-    if (!localStorage.getItem(SEEDED_KEY)) {
+    // Première visite, ou données de démo mises à jour depuis la dernière visite : on repart des
+    // conversations d'exemple. La base IndexedDB est supprimée avant que app.js ne l'ouvre
+    // (l'ouverture attend la fin de la suppression).
+    const version = DEMO.version || "1";
+    if (localStorage.getItem(SEEDED_KEY) !== version) {
+      indexedDB.deleteDatabase("llm-chatbot");
+      localStorage.removeItem(STORE_KEY + ":sauvegarde");
       localStorage.setItem(STORE_KEY, JSON.stringify({
         conversations: DEMO.conversations,
         currentId: DEMO.conversations[0]?.id || null,
         prefs: { provider: "demo", models: { demo: MODEL }, tocTab: "ai", prices: {} },
       }));
-      localStorage.setItem(SEEDED_KEY, "1");
+      localStorage.setItem(SEEDED_KEY, version);
     }
   } catch { /* stockage indisponible : l'app démarre vide */ }
 
