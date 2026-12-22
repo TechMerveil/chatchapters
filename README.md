@@ -8,7 +8,7 @@ Interface web pour dialoguer avec plusieurs LLM via leurs API, avec réponses en
 
 - Choix du fournisseur et du modèle (liste chargée en direct depuis l'API du fournisseur)
 - Réponses affichées au fil de l'eau, bouton **Arrêter**
-- Plusieurs conversations, enregistrées dans le navigateur (localStorage)
+- Plusieurs conversations, enregistrées dans le navigateur (IndexedDB, avec retour à localStorage si besoin ; les anciennes données sont copiées automatiquement)
 - Prompt système par conversation (bouton ⚙)
 - Rendu Markdown (code, listes, tableaux…), boutons **Copier** et **Régénérer**
 - Claude : pensée adaptative (résumé de la réflexion affiché), réglage de l'**effort**, cache de prompt automatique, repli automatique en cas de refus

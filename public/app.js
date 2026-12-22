@@ -1,4 +1,6 @@
-// Interface du chatbot : conversations (localStorage), choix du modèle, envoi en flux,
+import { openStore } from "./store.js";
+
+// Interface du chatbot : conversations (IndexedDB, voir store.js), choix du modèle, envoi en flux,
 // pièces jointes, dictée, bibliothèque de prompts, coût et temps de réponse.
 
 const $ = (id) => document.getElementById(id);
@@ -33,7 +35,13 @@ const DEFAULT_PROMPTS = [
   { title: "Corriger un texte", text: "Corrige l'orthographe, la grammaire et la ponctuation du texte suivant, sans changer le style. Liste ensuite les corrections importantes :\n\n" },
   { title: "Expliquer du code", text: "Explique ce que fait ce code, étape par étape, puis signale les bugs ou les risques éventuels :\n\n" },
 ];
-let state = loadState();
+const store = await openStore({
+  legacyKey: STORE_KEY,
+  onError: (err) => showBanner(err?.name === "QuotaExceededError"
+    ? "Le stockage du navigateur est plein : supprime d'anciennes conversations (les images prennent beaucoup de place)."
+    : `Échec de l'enregistrement des conversations : ${err?.message || err}`),
+});
+let state = loadState(store.data);
 let providers = [];
 let abortCtrl = null;
 let pending = []; // pièces jointes du message en cours de rédaction
@@ -43,22 +51,14 @@ const pricingByProvider = {}; // { provider: { pricing: {model: {input, output, 
 // ---------------------------------------------------------------------------
 // État persistant
 // ---------------------------------------------------------------------------
-function loadState() {
-  let s = null;
-  try { s = JSON.parse(localStorage.getItem(STORE_KEY)); } catch {}
+function loadState(s) {
   if (!s || !Array.isArray(s.conversations)) s = { conversations: [], currentId: null, prefs: {} };
   s.prefs ||= {};
   s.prefs.prices ||= {};
   if (!Array.isArray(s.prompts)) s.prompts = DEFAULT_PROMPTS.map((p) => ({ id: uid(), ...p }));
   return s;
 }
-function save() {
-  try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(state));
-  } catch {
-    showBanner("Le stockage du navigateur est plein : supprime d'anciennes conversations (les images prennent beaucoup de place).");
-  }
-}
+function save() { store.save(state); }
 function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
 
 function current() { return state.conversations.find((c) => c.id === state.currentId) || null; }
