@@ -10,6 +10,8 @@ It is meant as a **contribution**: a set of interface ideas that the teams build
 
 **[▶ Try the live demo](https://techmerveil.github.io/llm-chatbot/)** (no API key, nothing to install) · [Version française](README.fr.md)
 
+> 🌟 **Want this in the chatbot you use every day?** Star the repository. Every star makes the idea more visible, and helps it reach the teams who can build it into their products.
+
 ![Demo: jumping through a long conversation from its table of contents, then asking about a selected passage](media/demo.gif)
 
 ## The problem
@@ -57,6 +59,10 @@ Everything here is MIT-licensed: copy the ideas, the prompts or the code.
 - **It fits the existing layout.** The table of contents is a side panel on desktop and a drawer on mobile; the selection toolbar extends the one most chatbots already show.
 
 Feedback from people who build these products is the most useful thing this repository can get: open an issue, or reuse the ideas and say what worked.
+
+## Help it reach them 🌟
+
+This project has one goal: that the chatbots people use every day stop making long conversations hard to navigate. A small repository only gets there if people see it. If you would like a table of contents in your own chatbot, **[star the repository](https://github.com/TechMerveil/llm-chatbot)** and share the [live demo](https://techmerveil.github.io/llm-chatbot/): each star and each share makes it more likely to reach the teams who decide.
 
 ## For local AI users
 
