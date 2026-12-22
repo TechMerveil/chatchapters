@@ -10,7 +10,7 @@ It is meant as a **contribution**: a set of interface ideas that the teams build
 
 **[▶ Try the live demo](https://techmerveil.github.io/chatchapters/)** (no API key, nothing to install) · [Version française](README.fr.md)
 
-> 🖥️ **Use it yourself, today.** ChatChapters is also a full chat app that runs on your computer: with **local models through [Ollama](https://ollama.com)** (free, private, no account, no key), or with **cloud models using your own API key** (Claude, OpenAI, Mistral, OpenRouter, Groq). You can mix both and switch model mid-conversation. [How to run it ↓](#run-it)
+> 🖥️ **Use it yourself, today.** ChatChapters is also a full chat app that runs on your computer: with **local models through [Ollama](https://ollama.com)** (free, private, no account, no key), or with **cloud models using your own API key** (Claude, OpenAI, Mistral, OpenRouter, Groq). You can mix both and switch model mid-conversation. [Run it with one double-click ↓](#run-it-one-double-click)
 
 > 🌟 **Want this in the chatbot you use every day?** Star the repository. Every star makes the idea more visible, and helps it reach the teams who can build it into their products.
 
@@ -34,7 +34,9 @@ Six patterns, each usable on its own. The first one needs no extra model call at
 | **AI key points** | Under each question, 2 to 5 key points of the answer, anchored on the sentence they come from and underlined in the text. | One small call per answer, optional |
 | **Your own landmarks** | Select a passage → **+ Title**, **+ Subtitle** or **Name…**: it is highlighted and added to the table of contents. | Free |
 | **Ask about a passage** | Select a passage → **❝ Ask**: it is quoted above your question, and the quote stays clickable to jump back to it. | Free |
-| **Search linked to the contents** | Ctrl+F inside the conversation, accent- and case-insensitive; the table of contents shows how many matches each question has. | Free |
+| **Search linked to the contents** | **Ctrl+F** inside the conversation, accent- and case-insensitive: matches are highlighted and the table of contents shows **how many matches each question has**, so you see at a glance where a topic was discussed. The sidebar search looks **inside every conversation**, not only in titles. | Free |
+
+> 🔎 **Search is half of the answer.** A table of contents tells you how the conversation is organised; search tells you where a word appears. Linked together, "where did we talk about the JR Pass?" takes one keystroke: type it, and the contents panel lights up the questions that mention it.
 
 ![Overview: conversation in the middle, AI outline by themes on the right](media/hero.png)
 
@@ -76,9 +78,19 @@ It is also a complete chat client that runs on your own machine:
 - Conversations stay in your browser (IndexedDB). **API keys stay on your machine**, in the local server's `.env`, never in the page.
 - Interface in **English and French** (button at the bottom of the sidebar).
 
-### Run it
+### Run it: one double-click
 
-Requires Node.js 22+.
+1. Install **[Node.js](https://nodejs.org)** (version 22 or later), once.
+2. Download this project: green **Code** button → **Download ZIP**, then unzip it (or `git clone` it).
+3. Double-click **`start.bat`** on Windows, or **`start.command`** on Mac.
+
+That's it. The first time, it installs what it needs and creates the `.env` settings file; then it starts the app and opens it in your browser at http://localhost:3210. Next time, the same double-click starts it in a few seconds.
+
+- **With local models:** install [Ollama](https://ollama.com), download a model (`ollama pull qwen2.5:7b`) and choose "Ollama" in the app. No key, no account, nothing leaves your computer.
+- **With cloud models:** open `.env` in any text editor and paste the API key of the providers you use (Claude, OpenAI, Mistral, OpenRouter, Groq), then restart.
+- **On Mac, the first time,** macOS may block a downloaded script: right-click `start.command` → **Open**. If it lost its permissions (ZIP download), run `chmod +x start.command` once in Terminal.
+
+From a terminal instead:
 
 ```bash
 git clone https://github.com/TechMerveil/chatchapters.git
@@ -87,10 +99,6 @@ npm install
 cp .env.example .env     # then paste the keys of the providers you use
 npm start                # http://localhost:3210
 ```
-
-On Windows, double-click `start.bat`; on Mac, double-click `start.command`. Both install the dependencies, create `.env` and open the browser. (On Mac, the first time, macOS may block a downloaded script: right-click `start.command` → **Open**, or run `chmod +x start.command` if it lost its permissions.)
-
-No key at all? Install [Ollama](https://ollama.com), pull a model (`ollama pull qwen2.5:7b`) and pick "Ollama" in the app.
 
 ## How it is built
 

@@ -10,7 +10,7 @@ C'est d'abord une **contribution** : des idées d'interface que les équipes de 
 
 **[▶ Essayer la démo en ligne](https://techmerveil.github.io/chatchapters/)** (sans clé API, rien à installer) · [English](README.md)
 
-> 🖥️ **Utilisable dès maintenant chez toi.** ChatChapters est aussi une application de chat complète qui tourne sur ton ordinateur : avec des **modèles locaux via [Ollama](https://ollama.com)** (gratuit, privé, sans compte ni clé), ou avec des **modèles en ligne grâce à ta propre clé API** (Claude, OpenAI, Mistral, OpenRouter, Groq). Tu peux mélanger les deux et changer de modèle en pleine conversation. [Comment l'installer ↓](#installation)
+> 🖥️ **Utilisable dès maintenant chez toi.** ChatChapters est aussi une application de chat complète qui tourne sur ton ordinateur : avec des **modèles locaux via [Ollama](https://ollama.com)** (gratuit, privé, sans compte ni clé), ou avec des **modèles en ligne grâce à ta propre clé API** (Claude, OpenAI, Mistral, OpenRouter, Groq). Tu peux mélanger les deux et changer de modèle en pleine conversation. [Lancement en un double-clic ↓](#lancement-en-un-double-clic)
 
 > 🌟 **Tu aimerais avoir ça dans le chatbot que tu utilises tous les jours ?** Donne une étoile au dépôt. Chaque étoile rend l'idée plus visible et l'aide à arriver jusqu'aux équipes qui peuvent l'intégrer à leurs produits.
 
@@ -34,6 +34,9 @@ Six idées, utilisables séparément. La première ne demande aucun appel suppl�
 | **Points clés IA** | Sous chaque question, 2 à 5 points clés de la réponse, ancrés sur la phrase d'origine et soulignés dans le texte. | Un petit appel par réponse, facultatif |
 | **Tes propres repères** | Sélectionne un passage → **+ Titre**, **+ Sous-titre** ou **Nommer…** : il est surligné et ajouté au sommaire. | Gratuit |
 | **Demander sur un passage** | Sélectionne un passage → **❝ Demander** : il est cité au-dessus de ta question, et la citation ramène au passage. | Gratuit |
+| **Recherche reliée au sommaire** | **Ctrl+F** dans la conversation, sans tenir compte des accents ni des majuscules : les résultats sont surlignés et le sommaire indique **combien de résultats contient chaque question**, pour voir d'un coup d'œil où un sujet a été abordé. La recherche de la barre latérale fouille **dans toutes les conversations**, pas seulement dans les titres. | Gratuit |
+
+> 🔎 **La recherche, c'est la moitié de la réponse.** Le sommaire montre comment la conversation est organisée ; la recherche montre où un mot apparaît. Reliés, « où a-t-on parlé du JR Pass ? » se règle en une frappe : tu tapes le mot, et le sommaire signale les questions qui en parlent.
 | **Recherche reliée au sommaire** | Ctrl+F dans la conversation, sans tenir compte des accents ni des majuscules ; le sommaire indique le nombre de résultats par question. | Gratuit |
 
 ## Pour les équipes qui créent des interfaces de chat
@@ -82,26 +85,23 @@ Le projet est aussi un client de chat complet qui tourne sur ta machine, avec **
 - **Dictée vocale** (bouton 🎤, Chrome et Edge)
 - **Temps de réponse** (avant le 1er mot et total) et **coût estimé** par réponse et par conversation. Prix connus pour Claude et OpenRouter, Ollama gratuit ; pour les autres, clic sur « définir le prix »
 
-## Installation
+## Lancement en un double-clic
 
-Prérequis : Node.js 22 ou plus.
+1. Installe **[Node.js](https://nodejs.org)** (version 22 ou plus), une seule fois.
+2. Télécharge le projet : bouton vert **Code** → **Download ZIP**, puis décompresse-le (ou fais un `git clone`).
+3. Double-clique sur **`start.bat`** (Windows) ou sur **`start.command`** (Mac).
 
-```powershell
-npm install
-copy .env.example .env
-```
+C'est tout. La première fois, il installe ce qu'il faut et crée le fichier de réglages `.env` ; ensuite il lance l'application et l'ouvre dans ton navigateur sur http://localhost:3210. Les fois suivantes, le même double-clic la démarre en quelques secondes.
 
-Ouvre `.env` et colle les clés des fournisseurs que tu veux utiliser. Pour Ollama, aucune clé : il suffit que Ollama tourne sur ta machine.
-
-## Lancement
-
-Le plus simple : double-clique sur `start.bat` (Windows) ou sur `start.command` (Mac). Il installe les dépendances et crée `.env` si besoin, lance le serveur et ouvre le navigateur.
-
-Sur Mac, la première fois, macOS peut bloquer un script téléchargé : clic droit sur `start.command` → **Ouvrir**. S'il a perdu ses droits d'exécution (téléchargement en ZIP), lance une fois `chmod +x start.command` dans le Terminal.
+- **Avec des modèles locaux :** installe [Ollama](https://ollama.com), télécharge un modèle (`ollama pull qwen2.5:7b`) et choisis « Ollama » dans l'application. Ni clé, ni compte, rien ne sort de ton ordinateur.
+- **Avec des modèles en ligne :** ouvre `.env` avec n'importe quel éditeur de texte, colle la clé API des fournisseurs que tu utilises (Claude, OpenAI, Mistral, OpenRouter, Groq), puis relance.
+- **Sur Mac, la première fois,** macOS peut bloquer un script téléchargé : clic droit sur `start.command` → **Ouvrir**. S'il a perdu ses droits d'exécution (téléchargement en ZIP), lance une fois `chmod +x start.command` dans le Terminal.
 
 Ou en ligne de commande :
 
 ```powershell
+npm install
+copy .env.example .env
 npm start
 ```
 
