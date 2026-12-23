@@ -2617,7 +2617,7 @@
       "id": "1q6epdlcmxyg8nv2",
       "level": 2,
       "ai": true,
-      "text": "Idées anciennes et observations de Vinci",
+      "text": "Early ideas and da Vinci's observations",
       "quote": "Leonardo da Vinci noted that the sky looks blue",
       "pos": 154
      },
@@ -2625,7 +2625,7 @@
       "id": "xrg8nmiumxyg8nv2",
       "level": 2,
       "ai": true,
-      "text": "Newton et la lumière blanche",
+      "text": "Newton and white light",
       "quote": "Isaac Newton showed in the 1660s that white light",
       "pos": 352
      },
@@ -2633,7 +2633,7 @@
       "id": "xd91okokmxyg8nv3",
       "level": 2,
       "ai": true,
-      "text": "Effet Tyndall et diffusion bleue",
+      "text": "Tyndall effect and blue scattering",
       "quote": "John Tyndall showed in 1869 that fine particles",
       "pos": 579
      },
@@ -2641,7 +2641,7 @@
       "id": "06l34pi8mxyg8nv3",
       "level": 2,
       "ai": true,
-      "text": "Formule de Rayleigh en 1/λ⁴",
+      "text": "Rayleigh's 1/λ⁴ formula",
       "quote": "He showed that scattering from particles much smaller",
       "pos": 876
      },
@@ -2649,7 +2649,7 @@
       "id": "3mfynx26mxyg8nv3",
       "level": 2,
       "ai": true,
-      "text": "Théorie d'Einstein sur les fluctuations",
+      "text": "Einstein's fluctuation theory",
       "quote": "In 1910, Albert Einstein published a theory of these",
       "pos": 1166
      },
@@ -2657,7 +2657,7 @@
       "id": "sk7a6dv1mxyg8nv4",
       "level": 2,
       "ai": true,
-      "text": "Ciel de Mars et particules de poussière",
+      "text": "Martian sky and dust particles",
       "quote": "Scientists then developed models showing that dust",
       "pos": 1488
      }
@@ -2939,7 +2939,7 @@
       "id": "4bv8tfrymxyg978y",
       "level": 2,
       "ai": true,
-      "text": "Nom de l'effet : diffusion Rayleigh",
+      "text": "Name of the effect: Rayleigh scattering",
       "quote": "The effect is Rayleigh scattering.",
       "pos": 0
      },
@@ -2947,7 +2947,7 @@
       "id": "s7b7m7k3mxyg978z",
       "level": 2,
       "ai": true,
-      "text": "Dépendance en 1/λ⁴",
+      "text": "The 1/λ⁴ dependence",
       "quote": "The scattered intensity is proportional to 1/λ⁴, where λ is the wavelength.",
       "pos": 151
      },
@@ -2955,7 +2955,7 @@
       "id": "71qdpqs1mxyg978z",
       "level": 2,
       "ai": true,
-      "text": "Explication du ciel bleu",
+      "text": "Why the sky is blue",
       "quote": "which is why the sky is blue and sunsets are red",
       "pos": 341
      }
@@ -3638,7 +3638,7 @@
       "id": "eq2mkm0omxyg320v",
       "level": 2,
       "ai": true,
-      "text": "Causes de riz collant",
+      "text": "Why rice turns sticky",
       "quote": "Mushy rice usually comes from too much water",
       "pos": 0
      },
@@ -3646,7 +3646,7 @@
       "id": "ypeqeov1mxyg320v",
       "level": 2,
       "ai": true,
-      "text": "Rincer le riz pour retirer l'amidon",
+      "text": "Rinse the rice to remove starch",
       "quote": "Put it in a bowl, cover with cold water",
       "pos": 176
      },
@@ -3654,7 +3654,7 @@
       "id": "sxx1qpb5mxyg320v",
       "level": 2,
       "ai": true,
-      "text": "Dosage d'eau selon la variété",
+      "text": "Water ratio by rice variety",
       "quote": "Use about 1½ cups of water per cup of rice",
       "pos": 373
      },
@@ -3670,7 +3670,7 @@
       "id": "u6fq7fwrmxyg320v",
       "level": 2,
       "ai": true,
-      "text": "Repos à couvert et égrenage",
+      "text": "Rest covered, then fluff",
       "quote": "Take the pot off the heat, keep the lid on",
       "pos": 720
      }
@@ -4461,7 +4461,7 @@
       "id": "2evytcbsmxyg6u9i",
       "level": 2,
       "ai": true,
-      "text": "Renforcement musculaire utile aux coureurs",
+      "text": "Strength training for runners",
       "quote": "For a new runner, strength training is one of the most useful additions",
       "pos": 4
      },
@@ -4469,7 +4469,7 @@
       "id": "d7uik54umxyg6u9i",
       "level": 2,
       "ai": true,
-      "text": "Fréquence des séances de renforcement",
+      "text": "How often to strength train",
       "quote": "Two sessions a week, on days you're not running",
       "pos": 274
      },
@@ -4477,7 +4477,7 @@
       "id": "9a7kfa1xmxyg6u9i",
       "level": 2,
       "ai": true,
-      "text": "Exercices pour le bas de jambe",
+      "text": "Lower-leg exercises",
       "quote": "Toe raises (tibialis anterior): sit with heels on the floor",
       "pos": 512
      },
@@ -4485,7 +4485,7 @@
       "id": "w5dpbjmrmxyg6u9i",
       "level": 2,
       "ai": true,
-      "text": "Exercices pour hanches et fessiers",
+      "text": "Hip and glute exercises",
       "quote": "Glute bridges: 2-3 sets of 12-15.",
       "pos": 724
      },
@@ -4493,7 +4493,7 @@
       "id": "4umcplf7mxyg6u9i",
       "level": 2,
       "ai": true,
-      "text": "Progression et signaux d'alerte",
+      "text": "Progression and warning signs",
       "quote": "When a set becomes easy, add reps, then add load",
       "pos": 1083
      }
@@ -4621,7 +4621,7 @@
       "id": "9hxag2tzmxyg75vc",
       "level": 2,
       "ai": true,
-      "text": "Test de la conversation",
+      "text": "The talk test",
       "quote": "you can hold a conversation in full sentences",
       "pos": 49
      },
@@ -4629,7 +4629,7 @@
       "id": "5r5o304umxyg75vd",
       "level": 2,
       "ai": true,
-      "text": "Échelle d'effort de 0 à 10",
+      "text": "Effort scale from 0 to 10",
       "quote": "On a 0-10 scale, easy runs should feel about 3-4 out of 10",
       "pos": 339
      },
@@ -4637,7 +4637,7 @@
       "id": "nicbhc2pmxyg75vd",
       "level": 2,
       "ai": true,
-      "text": "Fréquence cardiaque comme repère",
+      "text": "Heart rate as a guide",
       "quote": "Many runners use a rough zone of 60-70% of max heart rate",
       "pos": 450
      },
@@ -4645,7 +4645,7 @@
       "id": "f0dl3wllmxyg75vd",
       "level": 2,
       "ai": true,
-      "text": "Signes de course trop rapide",
+      "text": "Signs you are running too fast",
       "quote": "You can't talk comfortably.",
       "pos": 850
      },
@@ -4653,7 +4653,7 @@
       "id": "fqyavr2ymxyg75vd",
       "level": 2,
       "ai": true,
-      "text": "Pourquoi ralentir pour progresser",
+      "text": "Why slowing down helps you improve",
       "quote": "Going slower builds aerobic endurance",
       "pos": 1088
      }
@@ -5662,7 +5662,7 @@
       "id": "igy4qvm8mxyg5jti",
       "level": 2,
       "ai": true,
-      "text": "Commencer tôt, avant la crise",
+      "text": "Start early, before a crisis",
       "quote": "Couples therapy is worth considering well before a relationship is in crisis",
       "pos": 0
      },
@@ -5670,7 +5670,7 @@
       "id": "d0glc4mjmxyg5jti",
       "level": 2,
       "ai": true,
-      "text": "Signes d'alerte à surveiller",
+      "text": "Warning signs to watch for",
       "quote": "Arguments are becoming more frequent or more intense",
       "pos": 245
      },
@@ -5678,7 +5678,7 @@
       "id": "ga3ttr1wmxyg5jtj",
       "level": 2,
       "ai": true,
-      "text": "Le mépris, signal d'alarme",
+      "text": "Contempt as a red flag",
       "quote": "Research by John Gottman links contempt strongly with relationship breakdown",
       "pos": 612
      },
@@ -5686,7 +5686,7 @@
       "id": "gw8un6djmxyg5jtj",
       "level": 2,
       "ai": true,
-      "text": "Choisir un thérapeute qualifié",
+      "text": "Choosing a qualified therapist",
       "quote": "Training in couples work, such as licensed marriage and family therapists",
       "pos": 1336
      },
@@ -5694,7 +5694,7 @@
       "id": "iwxwft7dmxyg5jtj",
       "level": 2,
       "ai": true,
-      "text": "Attentes et issues possibles",
+      "text": "What to expect and possible outcomes",
       "quote": "It also doesn't guarantee the relationship will continue",
       "pos": 1730
      }

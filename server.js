@@ -336,8 +336,13 @@ function parseOutline(text, count) {
   let data;
   try {
     data = JSON.parse(text.slice(start, end + 1));
-  } catch {
-    throw new Error(tr("Le sommaire renvoyé par le modèle est mal formé. Réessaie ou choisis un autre modèle.", "The outline returned by the model is malformed. Try again or choose another model."));
+  } catch (err) {
+    // Petits modèles : texte autour du JSON, ou virgule en trop avant } ou ].
+    data = extractJson(text.replace(/,(\s*[}\]])/g, "$1")) || extractJson(text);
+    if (!data) {
+      console.warn(`Outline: malformed JSON (${err.message}). Model output, first and last 300 chars:\n${text.slice(0, 300)}\n…\n${text.slice(-300)}`);
+      throw new Error(tr("Le sommaire renvoyé par le modèle est mal formé. Réessaie ou choisis un autre modèle.", "The outline returned by the model is malformed. Try again or choose another model."));
+    }
   }
   const items = (Array.isArray(data) ? data : data.items || [])
     .map((it) => ({
@@ -365,7 +370,8 @@ app.post("/api/outline", async (req, res) => {
   res.on("close", () => { if (!res.writableFinished) controller.abort(); });
 
   const system = outlinePrompt(mode);
-  const user = `Voici la conversation :\n\n${transcriptOf(messages)}\n\nCrée maintenant le sommaire en JSON.`;
+  const transcript = transcriptOf(messages);
+  const user = `Voici la conversation :\n\n${transcript}\n\nCrée maintenant le sommaire en JSON.${langHint(transcript)}`;
   try {
     const { text, usage } = await askModel({ p, provider, model, system, user, signal: controller.signal });
     res.json({ items: parseOutline(text, messages.length), usage, model });
@@ -447,12 +453,14 @@ Règles :
 Exemple (réponse sur la pâte à crêpes) :
 {"items":[{"title":"Proportions farine, œufs et lait","quote":"Pour 250 g de farine, comptez"},{"title":"Temps de repos de la pâte","quote":"Laissez reposer la pâte au moins une heure"}]}`;
 
-// Les petits modèles écrivent parfois les titres en anglais : la langue est rappelée en fin de demande.
+// Les petits modèles écrivent parfois les titres dans la langue des consignes (le français) : la langue du texte est rappelée en fin de demande.
 function langHint(text) {
   const count = (re) => (text.match(re) || []).length;
   const fr = count(/\b(le|la|les|des|une|est|pour|que|dans|avec|qui|pas)\b/gi);
   const en = count(/\b(the|and|is|of|to|in|that|with|for|are|this)\b/gi);
-  return fr > en ? "\nIMPORTANT : la réponse est en français, donc chaque \"title\" est écrit en français." : "";
+  if (fr > en) return "\nIMPORTANT : le texte est en français, donc chaque \"title\" est écrit en français.";
+  if (en > fr) return "\nIMPORTANT: the text is in English, so every \"title\" is written in English.";
+  return "";
 }
 
 app.post("/api/keypoints", async (req, res) => {
