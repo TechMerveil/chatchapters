@@ -38,6 +38,8 @@ Six patterns, each usable on its own. The first one needs no extra model call at
 
 > 🔎 **Search is half of the answer.** A table of contents tells you how the conversation is organised; search tells you where a word appears. Linked together, "where did we talk about the JR Pass?" takes one keystroke: type it, and the contents panel lights up the questions that mention it.
 
+![Search inside a conversation: "JR Pass", match 1 of 5, highlighted in the answer](media/search.png)
+
 ![Overview: conversation in the middle, AI outline by themes on the right](media/hero.png)
 
 <table>

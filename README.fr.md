@@ -37,7 +37,8 @@ Six idées, utilisables séparément. La première ne demande aucun appel suppl�
 | **Recherche reliée au sommaire** | **Ctrl+F** dans la conversation, sans tenir compte des accents ni des majuscules : les résultats sont surlignés et le sommaire indique **combien de résultats contient chaque question**, pour voir d'un coup d'œil où un sujet a été abordé. La recherche de la barre latérale fouille **dans toutes les conversations**, pas seulement dans les titres. | Gratuit |
 
 > 🔎 **La recherche, c'est la moitié de la réponse.** Le sommaire montre comment la conversation est organisée ; la recherche montre où un mot apparaît. Reliés, « où a-t-on parlé du JR Pass ? » se règle en une frappe : tu tapes le mot, et le sommaire signale les questions qui en parlent.
-| **Recherche reliée au sommaire** | Ctrl+F dans la conversation, sans tenir compte des accents ni des majuscules ; le sommaire indique le nombre de résultats par question. | Gratuit |
+
+![Recherche dans une conversation : « JR Pass », résultat 1 sur 5, surligné dans la réponse](media/search.png)
 
 ## Pour les équipes qui créent des interfaces de chat
 
